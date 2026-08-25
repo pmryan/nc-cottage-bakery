@@ -112,9 +112,13 @@ export default function CottageBakeryHome() {
       panel.scrollTop = panel.scrollHeight;
     }
   }
-  if (showDebug && typeof window !== 'undefined') {
+  useEffect(() => {
+    if (!showDebug) return;
     (window as any).debugLog = debugLog;
-  }
+    return () => {
+      delete (window as any).debugLog;
+    };
+  }, [showDebug]);
 
   function handleCheckout() {
     setIsCartOpen(false);
@@ -514,7 +518,11 @@ export default function CottageBakeryHome() {
 
       {/* Checkout Section (simple customer form + Square handoff) */}
       <div id="checkout" className="mx-auto max-w-3xl px-6 py-20">
-        <CheckoutSection onOpenCart={openCart} bakeryName={activeMenu.bakeryName} />
+        <CheckoutSection
+          onOpenCart={openCart}
+          bakeryName={activeMenu.bakeryName}
+          cartTick={cartCount}
+        />
       </div>
 
       {/* Footer */}
@@ -629,7 +637,15 @@ export default function CottageBakeryHome() {
 /* ────────────────────────────────────────────────────────────────────────── */
 /* Simple but effective Checkout section that prepares everything for Square  */
 /* ────────────────────────────────────────────────────────────────────────── */
-function CheckoutSection({ onOpenCart, bakeryName: bakeryNameProp }: { onOpenCart: () => void; bakeryName?: string }) {
+function CheckoutSection({
+  onOpenCart,
+  bakeryName: bakeryNameProp,
+  cartTick,
+}: {
+  onOpenCart: () => void;
+  bakeryName?: string;
+  cartTick: number;
+}) {
   const checkoutBakeryName = bakeryNameProp || bakeryName();
   const { data: session } = useSession();
   const [form, setForm] = useState({
@@ -642,8 +658,12 @@ function CheckoutSection({ onOpenCart, bakeryName: bakeryNameProp }: { onOpenCar
     notesToBakery: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [cart, setCart] = useState<{ items: ConfiguredItem[] }>({ items: [] });
 
-  const cart = typeof window !== 'undefined' ? loadCart() : { items: [] };
+  useEffect(() => {
+    setCart(loadCart());
+  }, [cartTick]);
+
   const totals = cart.items.reduce((s, i) => s + i.calculatedPrice, 0);
 
   const canSubmit = cart.items.length > 0 && form.name && form.phone && form.email;

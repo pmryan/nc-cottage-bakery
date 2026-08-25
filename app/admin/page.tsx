@@ -16,6 +16,7 @@ export default function MenuAdmin() {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState('');
 
   // Live preview state for the currently selected question
   const [previewSelections, setPreviewSelections] = useState<Record<string, AnswerValue>>({});
@@ -42,6 +43,7 @@ export default function MenuAdmin() {
   async function handleLogin() {
     if (loginBusy) return;
     setLoginBusy(true);
+    setLoginError('');
     try {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
@@ -53,12 +55,17 @@ export default function MenuAdmin() {
       if (res.ok) {
         setIsAuthenticated(true);
         setPassword('');
+        setLoginError('');
         toast.success('Welcome to the Menu Editor');
       } else {
-        toast.error(data.error || 'Incorrect password');
+        const message = typeof data.error === 'string' ? data.error : 'Incorrect password';
+        setLoginError(message);
+        toast.error(message);
       }
     } catch {
-      toast.error('Could not reach the admin login service');
+      const message = 'Could not reach the admin login service';
+      setLoginError(message);
+      toast.error(message);
     } finally {
       setLoginBusy(false);
     }
@@ -504,6 +511,11 @@ export default function MenuAdmin() {
             >
               {loginBusy ? 'Checking...' : 'Enter Editor'}
             </button>
+            {loginError && (
+              <p className="mt-3 text-sm text-red-700 text-center" role="alert">
+                {loginError}
+              </p>
+            )}
             <p className="mt-4 text-center text-xs text-[#6B5F52]">
               This editor lets you change prices, questions, and options without touching code.
             </p>

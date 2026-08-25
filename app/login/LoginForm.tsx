@@ -49,16 +49,23 @@ export function LoginForm({ initialError }: { initialError?: string }) {
     return (aIndex === -1 ? 99 : aIndex) - (bIndex === -1 ? 99 : bIndex);
   });
 
-  async function sendLink(event: React.FormEvent) {
+  async function sendLink(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError('');
+    const formData = new FormData(event.currentTarget);
+    const submittedEmail = String(formData.get('email') || email);
+    const submittedWebsite = String(formData.get('website') || website);
     try {
       const res = await fetch('/api/auth/email/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, callbackUrl: '/account', website }),
+        body: JSON.stringify({
+          email: submittedEmail,
+          callbackUrl: '/account',
+          website: submittedWebsite,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -99,18 +106,17 @@ export function LoginForm({ initialError }: { initialError?: string }) {
                 className="mt-1 w-full rounded-2xl border border-[#D4C5B0] px-4 py-3"
               />
             </label>
-            <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-              <label>
-                Website
-                <input
-                  type="text"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={website}
-                  onChange={(event) => setWebsite(event.target.value)}
-                />
-              </label>
-            </div>
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              value={website}
+              onChange={(event) => setWebsite(event.target.value)}
+              className="absolute h-0 w-0 opacity-0 pointer-events-none"
+              style={{ left: '-9999px' }}
+            />
             <button
               type="submit"
               disabled={busy}
