@@ -512,7 +512,7 @@ export default function MenuAdmin() {
               {loginBusy ? 'Checking...' : 'Enter Editor'}
             </button>
             {loginError && (
-              <p className="mt-3 text-sm text-red-700 text-center" role="alert">
+              <p className="mt-3 text-sm text-red-700 text-center" data-testid="admin-login-error">
                 {loginError}
               </p>
             )}
