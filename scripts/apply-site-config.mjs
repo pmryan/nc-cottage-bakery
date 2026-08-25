@@ -14,6 +14,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  mkdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -138,6 +139,12 @@ if (existsSync(overlay)) {
 const overlaySiteJson = join(configDir, 'site.json');
 if (existsSync(overlaySiteJson)) {
   copyFileSync(overlaySiteJson, join(root, 'site.json'));
+}
+
+const menuFile = join(configDir, 'menu-config.ts');
+if (existsSync(menuFile)) {
+  mkdirSync(join(root, 'lib'), { recursive: true });
+  copyFileSync(menuFile, join(root, 'lib/menu-config.ts'));
 }
 
 const sitePath = join(root, 'site.json');
