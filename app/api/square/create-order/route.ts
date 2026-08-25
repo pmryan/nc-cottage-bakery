@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
       };
     });
 
-    const autoPricing = await squareAutoPricing(client);
+    const autoPricing = await squareAutoPricing(client, locationId);
 
     // Create the order as DRAFT so we can attach payment later
     const { order } = await client.orders.create({
