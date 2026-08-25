@@ -125,8 +125,35 @@ function writePublicEnv(site) {
   }
 }
 
+function escapeXml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function writeBrandFavicon() {
+  let emoji = '🧁';
+  try {
+    const site = JSON.parse(readFileSync(join(root, 'site.json'), 'utf8'));
+    if (site.brandEmoji) emoji = String(site.brandEmoji);
+  } catch {
+    // template default
+  }
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <text x="16" y="23" text-anchor="middle" font-size="22">${escapeXml(emoji)}</text>
+</svg>
+`;
+  mkdirSync(join(root, 'app'), { recursive: true });
+  writeFileSync(join(root, 'app/icon.svg'), svg);
+  const legacyIco = join(root, 'app/favicon.ico');
+  if (existsSync(legacyIco)) rmSync(legacyIco);
+}
+
 const configDir = resolveConfigDir();
 if (!configDir) {
+  writeBrandFavicon();
   console.log('No site config overlay; using template defaults.');
   process.exit(0);
 }
@@ -157,4 +184,5 @@ if (existsSync(sitePath)) {
   }
 }
 
+writeBrandFavicon();
 console.log('Applied site config overlay.');

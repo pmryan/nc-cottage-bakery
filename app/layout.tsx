@@ -33,9 +33,6 @@ const description =
 export const metadata: Metadata = {
   title: `${name} | Custom Cakes & Treats — North Carolina`,
   description,
-  icons: {
-    icon: "/favicon.ico",
-  },
 };
 
 export const viewport = {

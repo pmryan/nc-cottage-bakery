@@ -12,6 +12,7 @@
 
 # per-bakery overlay clone (SITE_CONFIG_REPO)
 .site-config/
+app/icon.svg
 
 # local auth token store (email magic-link used tokens)
 .data/
