@@ -495,7 +495,7 @@ export default function MenuAdmin() {
           </div>
 
           <div className="mt-8">
-            <label className="text-sm text-[#5C4636]">Admin Password (set via ADMIN_PASSWORD env var before Vercel deploy)</label>
+            <label className="text-sm text-[#5C4636]">Admin Password</label>
             <input
               type="password"
               value={password}
