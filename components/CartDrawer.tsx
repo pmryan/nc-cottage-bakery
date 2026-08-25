@@ -54,9 +54,11 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
 
   if (!isOpen) return null;
 
-  const msg = 'CartDrawer rendered with isOpen=true';
-  console.log(msg);
-  if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+  if (process.env.NODE_ENV !== 'production') {
+    const msg = 'CartDrawer rendered with isOpen=true';
+    console.log(msg);
+    if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+  }
 
   return (
     <div className="fixed inset-0 z-[60] flex justify-end bg-black/60 backdrop-blur-sm">

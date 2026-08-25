@@ -23,6 +23,7 @@ import { ConfiguredItem, CustomerInfo, InspirationImage } from '@/lib/types';
 import { calculateLineTotal, formatBreakdownForSquare } from '@/lib/pricing';
 import { getSecret } from '@/lib/secrets';
 import { squareAutoPricing } from '@/lib/square-pricing';
+import { deliveryFeeDollars, isUsableCheckoutEmail, isUsablePhone } from '@/lib/customer-validate';
 
 function squareClient() {
   const token = getSecret('SQUARE_ACCESS_TOKEN');
@@ -48,6 +49,12 @@ export async function POST(request: NextRequest) {
     }
     if (!customer?.name || !customer?.phone || !customer?.email) {
       return NextResponse.json({ error: 'Name, phone, and email are required' }, { status: 400 });
+    }
+    if (!isUsablePhone(customer.phone)) {
+      return NextResponse.json({ error: 'Enter a real 10-digit phone number' }, { status: 400 });
+    }
+    if (!isUsableCheckoutEmail(customer.email)) {
+      return NextResponse.json({ error: 'Enter a valid email address' }, { status: 400 });
     }
 
     // SECURITY CRITICAL (price tampering prevention):
@@ -102,7 +109,7 @@ export async function POST(request: NextRequest) {
       );
 
       return {
-        name: `${item.quantity}× ${item.menuItemName}`,
+        name: item.menuItemName,
         quantity: String(item.quantity),
         basePriceMoney: {
           amount: BigInt(Math.round((item.calculatedPrice / item.quantity) * 100)),
@@ -115,6 +122,22 @@ export async function POST(request: NextRequest) {
         },
       };
     });
+
+    if (customer.pickupOrDelivery === 'delivery') {
+      const fee = deliveryFeeDollars();
+      if (fee > 0) {
+        lineItems.push({
+          name: 'Local delivery',
+          quantity: '1',
+          basePriceMoney: {
+            amount: BigInt(Math.round(fee * 100)),
+            currency: 'USD' as const,
+          },
+          note: 'Local delivery',
+          metadata: { menuItemId: 'delivery-fee', cartLineId: 'delivery-fee' },
+        });
+      }
+    }
 
     const autoPricing = await squareAutoPricing(client, locationId);
 
@@ -129,11 +152,11 @@ export async function POST(request: NextRequest) {
         ...(autoPricing.taxes ? { taxes: autoPricing.taxes } : {}),
         ...(autoPricing.serviceCharges ? { serviceCharges: autoPricing.serviceCharges } : {}),
         fulfillments: [
-          {
-            type: customer.pickupOrDelivery === 'pickup' ? 'PICKUP' : 'SHIPMENT',
-            state: 'PROPOSED',
-            pickupDetails: customer.pickupOrDelivery === 'pickup'
-              ? {
+          customer.pickupOrDelivery === 'pickup'
+            ? {
+                type: 'PICKUP' as const,
+                state: 'PROPOSED' as const,
+                pickupDetails: {
                   recipient: {
                     displayName: customer.name,
                     emailAddress: customer.email,
@@ -141,11 +164,24 @@ export async function POST(request: NextRequest) {
                   },
                   pickupAt: customer.eventDate
                     ? new Date(customer.eventDate).toISOString()
-                    : new Date(Date.now() + 1000 * 3600 * 24 * 3).toISOString(), // default 3 days out
+                    : new Date(Date.now() + 1000 * 3600 * 24 * 3).toISOString(),
                   note: customer.notesToBakery || notes || undefined,
-                }
-              : undefined,
-          },
+                },
+              }
+            : {
+                type: 'SHIPMENT' as const,
+                state: 'PROPOSED' as const,
+                shipmentDetails: {
+                  recipient: {
+                    displayName: customer.name,
+                    emailAddress: customer.email,
+                    phoneNumber: customer.phone,
+                  },
+                  shippingNote: [customer.deliveryAddress, customer.notesToBakery || notes]
+                    .filter(Boolean)
+                    .join('\n') || undefined,
+                },
+              },
         ],
         metadata: {
           source: 'nc-cottage-bakery',

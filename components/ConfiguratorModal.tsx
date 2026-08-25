@@ -216,9 +216,11 @@ export function ConfiguratorModal({
 
   if (!item) return null;
 
-  const msg = 'ConfiguratorModal rendered for item ' + item.name;
-  console.log(msg);
-  if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+  if (process.env.NODE_ENV !== 'production') {
+    const msg = 'ConfiguratorModal rendered for item ' + item.name;
+    console.log(msg);
+    if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+  }
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-start sm:justify-center sm:p-4 sm:pt-8"

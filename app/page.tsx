@@ -12,6 +12,8 @@ import { MenuItem, ConfiguredItem, MenuConfig } from '@/lib/types';
 import { loadCart } from '@/lib/cart';
 import { bakeryName, brandEmoji, ordersStorageKey } from '@/lib/site';
 import { toast } from 'sonner';
+import { clientDebug } from '@/lib/debug-log';
+import { deliveryFeeDollars, isUsableCheckoutEmail, isUsablePhone } from '@/lib/customer-validate';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Link back to your main site (Square Online, marketing site, etc.)
@@ -61,8 +63,7 @@ export default function CottageBakeryHome() {
   }
 
   const openConfigurator = useCallback((item: MenuItem) => {
-    console.log('openConfigurator called for', item.name);
-    if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog('openConfigurator called for ' + item.name);
+    clientDebug('openConfigurator called for ' + item.name);
     setEditingCartItem(undefined);
     setSelectedItem(item);
   }, []);
@@ -95,8 +96,7 @@ export default function CottageBakeryHome() {
   }
 
   const openCart = useCallback(() => {
-    console.log('openCart called');
-    if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog('openCart called');
+    clientDebug('openCart called');
     refreshCartCount();
     setIsCartOpen(true);
   }, []);
@@ -181,9 +181,7 @@ export default function CottageBakeryHome() {
         return;
       }
 
-      const msg = `GLOBAL-SAFETY-NET fired for ${item.name} (source: ${e.type})`;
-      console.log(msg);
-      if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+      clientDebug(`GLOBAL-SAFETY-NET fired for ${item.name} (source: ${e.type})`);
 
       if (e.type === 'touchend' || e.type === 'pointerup') {
         (e as any).preventDefault?.();
@@ -664,13 +662,18 @@ function CheckoutSection({
     setCart(loadCart());
   }, [cartTick]);
 
-  const totals = cart.items.reduce((s, i) => s + i.calculatedPrice, 0);
+  const deliveryFee = form.pickupOrDelivery === 'delivery' ? deliveryFeeDollars() : 0;
+  const totals = cart.items.reduce((s, i) => s + i.calculatedPrice, 0) + deliveryFee;
 
-  const canSubmit = cart.items.length > 0 && form.name && form.phone && form.email;
+  const canSubmit =
+    cart.items.length > 0 &&
+    Boolean(form.name.trim()) &&
+    isUsablePhone(form.phone) &&
+    isUsableCheckoutEmail(form.email);
 
   async function handleSubmitOrder() {
     if (!canSubmit) {
-      toast.error('Please fill out name, phone, and email');
+      toast.error('Please fill out name, a real phone number, and email');
       return;
     }
 
@@ -834,7 +837,7 @@ function CheckoutSection({
                 className="mt-1.5 w-full rounded-xl px-4 py-3"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                placeholder="(919) 555-0142"
+                placeholder="(919) 555-0100"
               />
             </div>
             <div>
@@ -875,7 +878,9 @@ function CheckoutSection({
                   />
                   <div className="font-medium capitalize">{type}</div>
                   <div className="text-xs text-[#8B6F4E] mt-0.5">
-                    {type === 'pickup' ? 'NC cottage kitchen pickup' : 'Local delivery (+$12–18)'}
+                    {type === 'pickup'
+                      ? 'NC cottage kitchen pickup'
+                      : `Local delivery (+$${deliveryFeeDollars().toFixed(0)})`}
                   </div>
                 </label>
               ))}
@@ -887,7 +892,7 @@ function CheckoutSection({
               <label className="text-sm">Delivery address</label>
               <textarea
                 className="mt-1.5 w-full rounded-xl px-4 py-3"
-                placeholder="123 Main St, Your City, NC 27xxx"
+                placeholder="Street, city, NC ZIP"
                 value={form.deliveryAddress}
                 onChange={(e) => setForm({ ...form, deliveryAddress: e.target.value })}
               />

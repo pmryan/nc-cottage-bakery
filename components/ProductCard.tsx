@@ -54,8 +54,10 @@ export function ProductCard({ item, onCustomize }: ProductCardProps) {
 
     const fire = (source: string) => {
       const msg = `ProductCard ${source} fired for ${itemRef.current.name}`;
-      console.log(msg);
-      if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+      if (process.env.NODE_ENV !== 'production') {
+        console.log(msg);
+        if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
+      }
       onCustomizeRef.current(itemRef.current);
     };
 
