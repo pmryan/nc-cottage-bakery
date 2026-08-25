@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
           },
         ],
         metadata: {
-          source: 'sweet-hearth-configurator',
+          source: 'nc-cottage-bakery',
           customerEmail: customer.email,
         },
       },
