@@ -22,6 +22,7 @@ import { menuConfig } from '@/lib/menu-config';
 import { ConfiguredItem, CustomerInfo, InspirationImage } from '@/lib/types';
 import { calculateLineTotal, formatBreakdownForSquare } from '@/lib/pricing';
 import { getSecret } from '@/lib/secrets';
+import { squareAutoPricing } from '@/lib/square-pricing';
 
 function squareClient() {
   const token = getSecret('SQUARE_ACCESS_TOKEN');
@@ -115,6 +116,8 @@ export async function POST(request: NextRequest) {
       };
     });
 
+    const autoPricing = await squareAutoPricing(client);
+
     // Create the order as DRAFT so we can attach payment later
     const { order } = await client.orders.create({
       idempotencyKey: `bakery-order-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
@@ -122,6 +125,9 @@ export async function POST(request: NextRequest) {
         locationId,
         state: 'DRAFT',
         lineItems,
+        pricingOptions: autoPricing.pricingOptions,
+        ...(autoPricing.taxes ? { taxes: autoPricing.taxes } : {}),
+        ...(autoPricing.serviceCharges ? { serviceCharges: autoPricing.serviceCharges } : {}),
         fulfillments: [
           {
             type: customer.pickupOrDelivery === 'pickup' ? 'PICKUP' : 'SHIPMENT',
@@ -157,6 +163,7 @@ export async function POST(request: NextRequest) {
       success: true,
       orderId: order?.id,
       order,
+      pricing: autoPricing.catalog,
       summary: buildPlainTextSummary(verifiedCartItems, customer, notes),
     }), {
       status: 200,
