@@ -4,6 +4,7 @@ import { EMAIL_LINK_PROVIDER } from '@/lib/email-login-shared';
 import { bakeryName, brandEmoji } from '@/lib/site';
 import { getProviders, signIn } from 'next-auth/react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 type LoginProvider = { id: string; name: string };
@@ -25,6 +26,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
   const [website, setWebsite] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError || '');
+  const router = useRouter();
 
   useEffect(() => {
     getProviders()
@@ -72,7 +74,7 @@ export function LoginForm({ initialError }: { initialError?: string }) {
         setError(typeof data.error === 'string' ? data.error : 'Could not send a sign-in link.');
         return;
       }
-      window.location.href = '/login/check-email';
+      router.push('/login/check-email');
     } catch {
       setError('Could not send a sign-in link.');
     } finally {

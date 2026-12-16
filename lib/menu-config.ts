@@ -33,45 +33,16 @@
 
 import { MenuConfig } from './types';
 import { when } from './conditions';
-import { bakeryName, menuStorageKey, site } from './site';
-
-// ═════════════════════════════════════════════════════════════════════════════
-// PERSONALIZATION VIA ENVIRONMENT VARIABLES / site.json
-// ═════════════════════════════════════════════════════════════════════════════
-// Set these in .env.local (never commit) or overlay site.json / publicEnv.
-// All use NEXT_PUBLIC_ so they are available on the client.
-
-const resolvedBakeryName = process.env.NEXT_PUBLIC_BAKERY_NAME || bakeryName();
-
-const tagline =
-  process.env.NEXT_PUBLIC_TAGLINE ||
-  site.tagline ||
-  "Custom cakes and dipped treats from our North Carolina home kitchen";
-
-const location =
-  process.env.NEXT_PUBLIC_LOCATION || site.location || "North Carolina";
-
-const contactPhone =
-  process.env.NEXT_PUBLIC_CONTACT_PHONE || "(555) 000-0000";
-
-const contactEmail =
-  process.env.NEXT_PUBLIC_CONTACT_EMAIL || "hello@yourdomain.com";
-
-const pickupAddress =
-  process.env.NEXT_PUBLIC_PICKUP_ADDRESS || "By appointment only — North Carolina";
-
-const cottageLawNotice =
-  process.env.NEXT_PUBLIC_COTTAGE_LAW_NOTICE ||
-  "This bakery operates under North Carolina cottage food laws. All items are made in a home kitchen that may also process common allergens. We cannot ship and do not offer interstate sales.";
+import { menuStorageKey, profile } from './site';
 
 export const menuConfig: MenuConfig = {
-  bakeryName: resolvedBakeryName,
-  tagline,
-  location,
-  contactPhone,
-  contactEmail,
-  pickupAddress,
-  cottageLawNotice,
+  bakeryName: profile.name,
+  tagline: profile.tagline,
+  location: profile.location,
+  contactPhone: profile.phone,
+  contactEmail: profile.email,
+  pickupAddress: profile.pickupAddress,
+  cottageLawNotice: profile.cottageLawNotice,
 
   items: [
     {
@@ -250,7 +221,7 @@ export function getActiveMenuConfig(): MenuConfig {
         return parsed;
       }
     }
-  } catch (e) {
+  } catch {
     console.warn('Could not load saved menu config from localStorage');
   }
   return menuConfig;

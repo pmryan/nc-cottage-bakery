@@ -1,42 +1,30 @@
 'use client';
 
-import { ordersStorageKey } from '@/lib/site';
 import { signOut } from 'next-auth/react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-
-interface StoredOrder {
-  id: string;
-  date: string;
-  items: Array<{ name: string; quantity: number; price: number }>;
-  status: 'Pending Review' | 'Confirmed' | 'In Production' | 'Ready for Pickup' | 'Completed' | 'Cancelled';
-  total: number;
-}
+import { SiteFooter, SiteHeader, useCartCount } from '@/components/SiteChrome';
+import { loadCustomerOrders, type StoredOrder } from '@/lib/customer-orders';
 
 export function AccountOrders({ email, name }: { email: string; name?: string | null }) {
+  const cartCount = useCartCount();
   const [orders, setOrders] = useState<StoredOrder[]>([]);
 
   useEffect(() => {
-    const key = ordersStorageKey(email);
-    const saved = localStorage.getItem(key);
-    if (saved) {
-      try {
-        setOrders(JSON.parse(saved));
-      } catch {
-        setOrders([]);
-      }
-    }
+    const frame = requestAnimationFrame(() => setOrders(loadCustomerOrders(email)));
+    return () => cancelAnimationFrame(frame);
   }, [email]);
 
   return (
-    <div className="min-h-screen bg-[#F8F4EC]">
-      <div className="max-w-4xl mx-auto px-6 py-10">
-        <div className="flex justify-between items-center mb-8">
+    <div className="flex min-h-screen flex-col bg-[var(--color-bg)]">
+      <SiteHeader cartCount={cartCount} />
+      <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
+        <div className="mb-8 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-3xl font-semibold tracking-tight">Your Orders</h1>
-            <p className="text-[#5C4636]">Welcome back, {name || email}</p>
+            <p className="text-[var(--color-text-muted)]">Welcome back, {name || email}</p>
           </div>
-          <button onClick={() => signOut({ callbackUrl: '/' })} className="text-sm underline text-[#5C6B57]">
+          <button onClick={() => signOut({ callbackUrl: '/' })} className="text-sm underline">
             Sign out
           </button>
         </div>
@@ -85,12 +73,16 @@ export function AccountOrders({ email, name }: { email: string; name?: string | 
           </div>
         )}
 
-        <div className="mt-8 text-center">
-          <Link href="/" className="text-sm text-[#5C6B57] underline">
-            ← Back to custom menu
+        <p className="mt-8 text-sm text-[var(--color-text-muted)]">
+          Orders on this page are saved in this browser for {email}. They are not synced to other devices yet.
+        </p>
+        <div className="mt-4">
+          <Link href="/" className="text-sm underline">
+            Back to the menu
           </Link>
         </div>
       </div>
+      <SiteFooter />
     </div>
   );
 }

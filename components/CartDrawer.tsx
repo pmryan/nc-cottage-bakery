@@ -1,10 +1,12 @@
 'use client';
+/* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useState } from 'react';
 import { X, Edit2, Trash2, ArrowRight } from 'lucide-react';
 import { ConfiguredItem } from '@/lib/types';
-import { loadCart, removeFromCart, getCartTotals, clearCart } from '@/lib/cart';
-import { menuConfig } from '@/lib/menu-config';
+import { loadCart, removeFromCart, setLineQuantity, clearCart } from '@/lib/cart';
+import { getActiveMenuConfig } from '@/lib/menu-config';
+import { estimateOrder } from '@/lib/order-estimate';
 import { toast } from 'sonner';
 
 interface CartDrawerProps {
@@ -24,10 +26,15 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
   }
 
   useEffect(() => {
-    if (isOpen) refresh();
+    if (!isOpen) return;
+    const frame = requestAnimationFrame(() => setItems(loadCart().items));
+    return () => cancelAnimationFrame(frame);
   }, [isOpen]);
 
-  const totals = getCartTotals(items);
+  let subtotal = 0;
+  const lineLimit = Math.min(items.length, 40);
+  for (let i = 0; i < lineLimit; i++) subtotal += items[i].calculatedPrice;
+  const estimate = estimateOrder(subtotal, 'pickup');
 
   function handleRemove(id: string) {
     setIsRemoving(id);
@@ -54,19 +61,12 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
 
   if (!isOpen) return null;
 
-  if (process.env.NODE_ENV !== 'production') {
-    const msg = 'CartDrawer rendered with isOpen=true';
-    console.log(msg);
-    if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
-  }
-
   return (
     <div className="fixed inset-0 z-[60] flex justify-end bg-black/60 backdrop-blur-sm">
       <div className="flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#D4C5B0] px-6 py-5">
           <div>
-            <div className="text-xs uppercase tracking-[2px] text-[#5C6B57]">Your Order</div>
             <div className="text-2xl font-semibold tracking-tight">Cart</div>
           </div>
           <button onClick={onClose} className="btn-ghost -mr-2 rounded-full p-3">
@@ -78,8 +78,7 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
         <div className="flex-1 overflow-y-auto p-6">
           {items.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
-              <div className="mb-4 text-5xl opacity-40">🧁</div>
-              <p className="text-lg text-[#6B5646]">Your cart is empty</p>
+              <p className="text-lg text-[var(--color-text-muted)]">Your cart is empty</p>
               <p className="mt-1 text-sm text-[#8B6F4E]">
                 Customize something delicious from the menu
               </p>
@@ -96,11 +95,31 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="font-medium leading-tight">{item.menuItemName}</div>
-                      <div className="mt-0.5 text-sm text-[#6B5646]">
-                        {item.quantity} × ${item.calculatedPrice / item.quantity} ={' '}
-                        <span className="font-semibold text-[#3F2A1E]">
-                          ${item.calculatedPrice.toFixed(2)}
-                        </span>
+                      <div className="mt-2 flex items-center gap-2 text-sm">
+                        <button
+                          type="button"
+                          aria-label={`Decrease ${item.menuItemName}`}
+                          className="min-h-11 min-w-11 rounded-full border border-[var(--color-border)]"
+                          onClick={() => {
+                            setLineQuantity(item.id, item.quantity - 1, getActiveMenuConfig().items);
+                            refresh();
+                          }}
+                        >
+                          −
+                        </button>
+                        <span className="tabular-nums">{item.quantity}</span>
+                        <button
+                          type="button"
+                          aria-label={`Increase ${item.menuItemName}`}
+                          className="min-h-11 min-w-11 rounded-full border border-[var(--color-border)]"
+                          onClick={() => {
+                            setLineQuantity(item.id, item.quantity + 1, getActiveMenuConfig().items);
+                            refresh();
+                          }}
+                        >
+                          +
+                        </button>
+                        <span className="font-semibold tabular-nums">${item.calculatedPrice.toFixed(2)}</span>
                       </div>
                     </div>
                     <div className="flex gap-1">
@@ -139,8 +158,8 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
                   )}
 
                   {item.specialInstructions && (
-                    <div className="mt-3 rounded-lg bg-white/70 p-2.5 text-xs italic text-[#5C4636]">
-                      “{item.specialInstructions}”
+                    <div className="mt-3 text-sm text-[var(--color-text-muted)]">
+                      {item.specialInstructions}
                     </div>
                   )}
 
@@ -180,24 +199,31 @@ export function CartDrawer({ isOpen, onClose, onEditItem, onCheckout }: CartDraw
           <div className="border-t border-[#D4C5B0] bg-[#F8F4EC] p-6">
             <div className="space-y-1.5 text-sm">
               <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span className="tabular-nums">${totals.subtotal.toFixed(2)}</span>
+                <span>Items</span>
+                <span className="tabular-nums">${estimate.subtotal.toFixed(2)}</span>
               </div>
-              <div className="flex justify-between text-[#6B5646]">
-                <span>Estimated tax (NC)</span>
-                <span className="tabular-nums">${totals.estimatedTax.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between border-t border-[#D4C7B3] pt-2 text-lg font-semibold">
-                <span>Total</span>
-                <span className="tabular-nums">${totals.grandTotal.toFixed(2)}</span>
+              {estimate.tax > 0 ? (
+                <div className="flex justify-between text-[var(--color-text-muted)]">
+                  <span>{estimate.taxLabel}</span>
+                  <span className="tabular-nums">${estimate.tax.toFixed(2)}</span>
+                </div>
+              ) : null}
+              <div className="flex justify-between pt-2 text-lg font-semibold">
+                <span>Estimated total</span>
+                <span className="tabular-nums">${estimate.total.toFixed(2)}</span>
               </div>
             </div>
+            {estimate.deliveryFee > 0 ? (
+              <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+                Pickup total. Delivery adds ${estimate.deliveryFee.toFixed(0)} at checkout, and tax is recalculated.
+              </p>
+            ) : null}
 
             <button
               onClick={onCheckout}
-              className="btn-primary mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-2xl text-base font-semibold"
+              className="btn-primary mt-5 flex h-14 w-full items-center justify-center gap-3 rounded-full text-base font-semibold"
             >
-              Proceed to Checkout <ArrowRight className="h-5 w-5" />
+              Checkout <ArrowRight className="h-5 w-5" />
             </button>
 
             <button onClick={handleClear} className="mt-3 w-full text-xs text-[#8B6F4E] hover:text-red-600">

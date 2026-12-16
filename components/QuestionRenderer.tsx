@@ -1,6 +1,6 @@
 'use client';
 
-import { Question, AnswerValue, QuestionOption } from '@/lib/types';
+import { Question, AnswerValue } from '@/lib/types';
 import { isQuestionVisible, isOptionAvailable } from '@/lib/conditions';
 
 interface QuestionRendererProps {
@@ -8,6 +8,7 @@ interface QuestionRendererProps {
   value: AnswerValue;
   onChange: (value: AnswerValue) => void;
   allSelections: Record<string, AnswerValue>;
+  error?: string;
 }
 
 export function QuestionRenderer({
@@ -15,6 +16,7 @@ export function QuestionRenderer({
   value,
   onChange,
   allSelections,
+  error,
 }: QuestionRendererProps) {
   const visible = isQuestionVisible(question, allSelections);
   if (!visible) return null;
@@ -31,7 +33,7 @@ export function QuestionRenderer({
   };
 
   return (
-    <div className="question-group">
+    <div className="question-group" id={`question-${question.id}`}>
       <div className="mb-3 flex items-start justify-between gap-4">
         <div>
           <label className="text-[15px] font-medium">
@@ -47,7 +49,7 @@ export function QuestionRenderer({
       {/* SELECT / DROPDOWN */}
       {(question.type === 'select' || question.type === 'radio') && question.options && (
         <div className={question.type === 'radio' ? 'space-y-2' : ''}>
-          <select
+          {question.type === 'select' ? <select
             className="w-full rounded-xl px-4 py-3 text-[15px]"
             value={String(currentValue || '')}
             onChange={(e) => onChange(e.target.value)}
@@ -63,7 +65,7 @@ export function QuestionRenderer({
                 </option>
               );
             })}
-          </select>
+          </select> : null}
 
           {/* Also render nice radio buttons for radio type */}
           {question.type === 'radio' && (
@@ -74,9 +76,9 @@ export function QuestionRenderer({
                 return (
                   <label
                     key={opt.value}
-                    className={`flex items-start gap-3 rounded-lg border p-3 transition ${
-                      !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-white'
-                    } ${isSelected ? 'border-[#5C6B57] bg-white' : 'border-[#D4C5B0]'}`}
+                    className={`flex items-start gap-3 py-2 ${
+                      !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                    }`}
                   >
                     <input
                       type="radio"
@@ -115,9 +117,9 @@ export function QuestionRenderer({
             return (
               <label
                 key={opt.value}
-                className={`flex items-start gap-3 rounded-lg border p-3 transition ${
-                  !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-white'
-                } ${checked ? 'border-[#5C6B57] bg-white' : 'border-[#D4C5B0]'}`}
+                className={`flex items-start gap-3 py-2 ${
+                  !available ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'
+                }`}
               >
                 <input
                   type="checkbox"
@@ -145,7 +147,7 @@ export function QuestionRenderer({
 
       {/* SINGLE CHECKBOX */}
       {question.type === 'checkbox' && (
-        <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-[#D4C5B0] p-3 hover:bg-white">
+        <label className="flex cursor-pointer items-start gap-3 py-2">
           <input
             type="checkbox"
             checked={Boolean(currentValue)}
@@ -207,6 +209,7 @@ export function QuestionRenderer({
           onChange={(e) => onChange(e.target.value)}
         />
       )}
+      {error ? <p className="mt-2 text-sm text-red-700">{error}</p> : null}
     </div>
   );
 }

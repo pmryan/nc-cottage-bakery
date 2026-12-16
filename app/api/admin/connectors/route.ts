@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     writable: canWriteLocalSecrets(),
     origin,
-    store: canWriteLocalSecrets() ? '.env.local (gitignored)' : 'Vercel environment variables',
+    store: canWriteLocalSecrets() ? 'this computer' : 'the published site',
     connectors: connectorSummaries(origin),
   });
 }

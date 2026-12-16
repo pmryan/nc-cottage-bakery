@@ -1,5 +1,5 @@
 export function isClientDebug(): boolean {
-  return process.env.NODE_ENV !== 'production';
+  return process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_DEBUG_UI === '1';
 }
 
 export function clientDebug(msg: string) {

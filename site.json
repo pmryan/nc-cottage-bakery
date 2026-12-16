@@ -1,7 +1,25 @@
 {
   "bakeryName": "Your NC Cottage Bakery",
-  "tagline": "Custom cakes and dipped treats from our North Carolina home kitchen",
+  "tagline": "Custom cakes and dipped treats from a North Carolina home kitchen",
   "brandEmoji": "🧁",
   "storagePrefix": "bakery-configurator",
-  "location": "North Carolina"
+  "location": "North Carolina",
+  "contactPhone": "",
+  "contactEmail": "",
+  "pickupAddress": "By appointment",
+  "cottageLawNotice": "This bakery operates under North Carolina cottage food laws. Items are made in a home kitchen that may process common allergens. We cannot ship and do not offer interstate sales.",
+  "mainSiteUrl": "",
+  "mainSiteLabel": "Back to our website",
+  "deliveryFee": 15,
+  "taxRate": 0.0475,
+  "taxLabel": "Estimated tax",
+  "theme": {
+    "bg": "#F8F4EC",
+    "bgAlt": "#F1EBE0",
+    "text": "#2F2A25",
+    "muted": "#5C4636",
+    "primary": "#5C6B57",
+    "primaryDark": "#4A5D4F",
+    "border": "#D4C5B0"
+  }
 }

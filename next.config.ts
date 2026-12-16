@@ -48,7 +48,7 @@ function applySiteEnvFile() {
 applySiteEnvFile();
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  poweredByHeader: false,
 
   // Silence the "multiple lockfiles" turbopack root warning.
   turbopack: {
@@ -100,20 +100,23 @@ const nextConfig: NextConfig = {
   // Basic security headers for production (Vercel). These are defense-in-depth.
   // A full CSP could be added later if you embed more third-party scripts.
   async headers() {
-    return [
+    const headers = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
       {
-        source: "/:path*",
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
-          },
-        ],
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
       },
     ];
+    if (process.env.VERCEL) {
+      headers.push({
+        key: "Strict-Transport-Security",
+        value: "max-age=63072000; includeSubDomains",
+      });
+    }
+    return [{ source: "/:path*", headers }];
   },
 };
 

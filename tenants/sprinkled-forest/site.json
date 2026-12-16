@@ -1,0 +1,25 @@
+{
+  "bakeryName": "Sprinkled Forest Bakery",
+  "tagline": "Whimsical custom cakes, dipped treats & sweet boxes from our North Carolina kitchen",
+  "brandEmoji": "🌲",
+  "storagePrefix": "sprinkled-forest",
+  "location": "North Carolina",
+  "contactPhone": "",
+  "contactEmail": "sprinkledforestbakery@gmail.com",
+  "pickupAddress": "By appointment",
+  "cottageLawNotice": "Sprinkled Forest Bakery operates under North Carolina's cottage food laws. All items are made in a home kitchen that may also process common allergens. We cannot ship and do not offer interstate sales.",
+  "mainSiteUrl": "",
+  "mainSiteLabel": "Back to our website",
+  "deliveryFee": 15,
+  "taxRate": 0.0475,
+  "taxLabel": "Estimated tax",
+  "theme": {
+    "bg": "#F8F4EC",
+    "bgAlt": "#F1EBE0",
+    "text": "#2F2A25",
+    "muted": "#5C4636",
+    "primary": "#5C6B57",
+    "primaryDark": "#4A5D4F",
+    "border": "#D4C5B0"
+  }
+}

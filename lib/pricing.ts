@@ -10,7 +10,7 @@
  * - Text/textarea answers can trigger a flat fee via question.priceDelta if you set one
  */
 
-import { MenuItem, Question, AnswerValue, PriceBreakdownLine } from './types';
+import { MenuItem, AnswerValue, PriceBreakdownLine } from './types';
 
 export interface CalculatedPrice {
   unitPrice: number;

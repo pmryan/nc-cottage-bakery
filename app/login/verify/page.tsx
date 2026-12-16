@@ -19,11 +19,11 @@ function VerifyInner() {
     setError('');
     try {
       const result = await signIn(EMAIL_LINK_PROVIDER, { token, callbackUrl, redirect: false });
-      if (result?.ok) {
+      if (result?.ok && !result.error) {
         window.location.replace(callbackUrl);
         return;
       }
-      setError('This sign-in link is invalid or has expired. Request a new one.');
+      window.location.replace('/login?error=Verification');
     } catch {
       setError('Could not complete sign-in. Request a new link.');
     } finally {

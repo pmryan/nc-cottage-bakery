@@ -152,15 +152,19 @@ Before pointing customers at the site:
   `openssl rand -base64 32`  
   Add it to Vercel Environment Variables (and .env.local locally). This is required for NextAuth sessions.
 
-- **Admin editor password**  
-  `/admin` login is checked on the server (`/api/admin/login`) and stored in an httpOnly cookie.  
-  Set `ADMIN_PASSWORD` in Vercel to something strong and unique. There is no default password.  
-  The "Edit Menu" link is hidden in production builds. Bookmark `/admin` directly.  
-  For stronger security later, wire the admin behind a real NextAuth session + email allow-list.
+- **Admin sign-in**  
+  `/admin/login` takes a username and password, or a passkey added by a signed-in admin. The session is an httpOnly cookie.  
+  The first account uses username `admin` unless `ADMIN_USERNAME` is set, and `ADMIN_PASSWORD` as its password. There is no default password.  
+  Extra admins and passkeys are saved with photo storage or Postgres when those are already configured, otherwise on that computer. This repo does not create a database.  
+  Bookmark `/admin`. Customer sign-in stays separate.
 
 - **Square credentials**  
-  Use **real production** `SQUARE_ACCESS_TOKEN` + `SQUARE_LOCATION_ID` (and `SQUARE_ENVIRONMENT=production`) only on your production Vercel project.  
-  Never put production Square tokens on preview / branch deployments.
+  Use sandbox `SQUARE_ACCESS_TOKEN` + `SQUARE_LOCATION_ID` with `SQUARE_ENVIRONMENT=sandbox` until go-live.  
+  Never put production Square tokens on preview / branch deployments. Preview deployments reject `SQUARE_ENVIRONMENT=production`.
+
+- **Shop hold**  
+  On Vercel production, the shop stays on the "Site build in progress" page until `SITE_BUILD_IN_PROGRESS=off`.  
+  Do not set that to off for sprinkledforestbakery.com until the owner approves the shop. See TENANT.md.
 
 - **OAuth / social login callbacks** (Important if using login)  
   Add client ID + secret in Vercel env vars (or `/admin` → Connectors locally).  

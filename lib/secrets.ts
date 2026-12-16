@@ -4,6 +4,15 @@ import { ALLOWED_SECRET_KEYS } from './connector-catalog';
 
 const ENV_LOCAL_PATH = path.join(process.cwd(), '.env.local');
 
+function envFilePath(): string {
+  const override = process.env.SECRETS_FILE?.trim();
+  if (!override) return ENV_LOCAL_PATH;
+  const root = path.resolve(process.cwd());
+  const resolved = path.resolve(root, override);
+  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) return ENV_LOCAL_PATH;
+  return resolved;
+}
+
 const PLACEHOLDER_RE =
   /^(your[-_].+|changeme.*)$|X{6,}|example\.com|yourdomain\.com|your-generated-secret-here|your-strong-|your-production-token-here|your-location-id/i;
 
@@ -51,9 +60,9 @@ let envFileCache: { mtimeMs: number; values: Record<string, string> } | null = n
 function readLocalEnvFile(): Record<string, string> {
   if (!canReadLocalEnvFile()) return {};
   try {
-    const mtimeMs = fs.statSync(ENV_LOCAL_PATH).mtimeMs;
+    const mtimeMs = fs.statSync(envFilePath()).mtimeMs;
     if (envFileCache && envFileCache.mtimeMs === mtimeMs) return envFileCache.values;
-    const values = parseEnvFile(fs.readFileSync(ENV_LOCAL_PATH, 'utf8'));
+    const values = parseEnvFile(fs.readFileSync(envFilePath(), 'utf8'));
     envFileCache = { mtimeMs, values };
     return values;
   } catch {
@@ -62,15 +71,15 @@ function readLocalEnvFile(): Record<string, string> {
   }
 }
 
+function canReadNamedSecret(name: string): boolean {
+  if (ALLOWED_SECRET_KEYS.has(name) || name === 'AUTH_URL' || name === 'ADMIN_USERNAME') return true;
+  return false;
+}
+
 export function getSecret(name: string): string | undefined {
-  if (canReadLocalEnvFile() && ALLOWED_SECRET_KEYS.has(name)) {
-    try {
-      fs.accessSync(ENV_LOCAL_PATH);
-      const overlay = readLocalEnvFile();
-      return isUsableSecret(overlay[name]) ? overlay[name].trim() : undefined;
-    } catch {
-      // no local file; fall through to process.env (Vercel / shell)
-    }
+  if (canReadLocalEnvFile() && canReadNamedSecret(name)) {
+    const overlay = readLocalEnvFile();
+    if (isUsableSecret(overlay[name])) return overlay[name].trim();
   }
   const fromEnv = process.env[name];
   if (isUsableSecret(fromEnv)) return fromEnv!.trim();
@@ -92,7 +101,7 @@ export function upsertLocalSecrets(updates: Record<string, string>): string[] {
   const written: string[] = [];
   let text = '';
   try {
-    text = fs.readFileSync(ENV_LOCAL_PATH, 'utf8');
+    text = fs.readFileSync(envFilePath(), 'utf8');
   } catch {
     text =
       '# Local secrets for this bakery. Never commit this file.\n' +
@@ -126,7 +135,7 @@ export function removeLocalSecrets(keys: string[]): string[] {
 
   let text = '';
   try {
-    text = fs.readFileSync(ENV_LOCAL_PATH, 'utf8');
+    text = fs.readFileSync(envFilePath(), 'utf8');
   } catch {
     return [];
   }
@@ -146,21 +155,54 @@ export function removeLocalSecrets(keys: string[]): string[] {
 }
 
 function writeEnvFile(text: string) {
-  fs.writeFileSync(ENV_LOCAL_PATH, text, { encoding: 'utf8', mode: 0o600 });
+  const file = envFilePath();
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, text, { encoding: 'utf8', mode: 0o600 });
   envFileCache = null;
   try {
-    fs.chmodSync(ENV_LOCAL_PATH, 0o600);
+    fs.chmodSync(file, 0o600);
   } catch {
     // chmod can fail on some FS; the write still succeeded
   }
 }
 
+function isLocalHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1';
+}
+
+/** Prefer the host the customer actually opened. A localhost AUTH_URL must not pin public links. */
+export function resolvePublicOrigin(request: Request, configured: string | undefined): string {
+  const hostHeader = request.headers.get('x-forwarded-host') || request.headers.get('host') || '';
+  const host = hostHeader.split(',')[0]?.trim() || '';
+  const forwardedProto = request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim();
+  const proto = forwardedProto || (host && !isLocalHost(host.split(':')[0] || '') ? 'https' : 'http');
+  const fromRequest = host ? `${proto}://${host}` : '';
+  if (!configured) return fromRequest || 'http://localhost:3000';
+
+  let configuredUrl: URL;
+  try {
+    configuredUrl = new URL(configured);
+  } catch {
+    return fromRequest || 'http://localhost:3000';
+  }
+  if (!fromRequest) return configuredUrl.origin;
+
+  let requestUrl: URL;
+  try {
+    requestUrl = new URL(fromRequest);
+  } catch {
+    return configuredUrl.origin;
+  }
+  if (isLocalHost(configuredUrl.hostname) && !isLocalHost(requestUrl.hostname)) {
+    return requestUrl.origin;
+  }
+  const published = Boolean(process.env.VERCEL) || process.env.NODE_ENV === 'production';
+  if (published && configuredUrl.host !== requestUrl.host) return requestUrl.origin;
+  return configuredUrl.origin;
+}
+
 export function publicOrigin(request: Request): string {
   const configured = getSecret('AUTH_URL') || process.env.AUTH_URL;
-  if (isUsableSecret(configured)) return configured!.replace(/\/$/, '');
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
-  const proto =
-    request.headers.get('x-forwarded-proto') || (process.env.VERCEL ? 'https' : 'http');
-  if (host) return `${proto}://${host}`;
-  return 'http://localhost:3000';
+  const usable = isUsableSecret(configured) ? configured!.trim() : undefined;
+  return resolvePublicOrigin(request, usable);
 }

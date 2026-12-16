@@ -1,9 +1,10 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 import { SessionProvider } from "next-auth/react";
-import { bakeryName, site } from "@/lib/site";
+import { bakeryName, profile, themeVars } from "@/lib/site";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -20,27 +21,22 @@ const geistMono = Geist_Mono({
 const playfair = Playfair_Display({
   variable: "--font-playfair",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
+  weight: ["500", "600"],
 });
 
-const name = process.env.NEXT_PUBLIC_BAKERY_NAME || bakeryName();
-const description =
-  process.env.NEXT_PUBLIC_TAGLINE ||
-  site.tagline ||
-  "Custom cakes and dipped treats from our North Carolina home kitchen. Live pricing and dependent customizations for cottage-law bakeries.";
+const name = bakeryName();
+const description = profile.tagline;
 
 export const metadata: Metadata = {
-  title: `${name} | Custom Cakes & Treats — North Carolina`,
+  title: `${name} | Custom orders`,
   description,
 };
 
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   viewportFit: 'cover',
+  colorScheme: 'light',
 };
 
 export default function RootLayout({
@@ -52,10 +48,11 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} h-full antialiased`}
+      style={themeVars() as CSSProperties}
     >
-      <body className="min-h-full flex flex-col bg-[#FAF6F1] text-[#3F2A1E]">
+      <body className="min-h-full flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]" style={{ colorScheme: 'light' }}>
         <SessionProvider>{children}</SessionProvider>
-        <Toaster position="top-center" richColors closeButton />
+        <Toaster position="bottom-center" offset={{ bottom: '1rem' }} richColors closeButton />
       </body>
     </html>
   );
