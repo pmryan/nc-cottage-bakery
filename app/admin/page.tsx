@@ -2,7 +2,19 @@
 
 import { useState, useEffect } from 'react';
 import { getActiveMenuConfig, saveMenuConfig, resetMenuConfig } from '@/lib/menu-config';
-import { MenuConfig, MenuItem, Question, QuestionOption, AnswerValue } from '@/lib/types';
+import { MenuConfig, MenuItem, Question, QuestionOption, AnswerValue, Operator } from '@/lib/types';
+
+type MenuBackup = {
+  id: string;
+  timestamp: string;
+  note?: string;
+  config: MenuConfig;
+};
+
+type ScrapedQuestion = {
+  label: string;
+  options: QuestionOption[];
+};
 import { QuestionRenderer } from '@/components/QuestionRenderer';
 import { ConnectorsPanel } from '@/components/ConnectorsPanel';
 import { bakeryName, backupsStorageKey, brandEmoji, storagePrefix } from '@/lib/site';
@@ -17,25 +29,31 @@ export default function MenuAdmin() {
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState('');
+  const [backups, setBackups] = useState<MenuBackup[]>([]);
 
   // Live preview state for the currently selected question
   const [previewSelections, setPreviewSelections] = useState<Record<string, AnswerValue>>({});
 
   // Load config on mount
   useEffect(() => {
-    const active = getActiveMenuConfig();
-    setConfig(active);
-    if (active.items.length > 0) {
-      setSelectedItemId(active.items[0].id);
-    }
-    // Load any existing backups
-    setBackups(loadBackups());
-
+    const frame = requestAnimationFrame(() => {
+      const active = getActiveMenuConfig();
+      setConfig(active);
+      if (active.items.length > 0) setSelectedItemId(active.items[0].id);
+      try {
+        const raw = localStorage.getItem(backupsStorageKey());
+        const parsed: unknown = raw ? JSON.parse(raw) : [];
+        setBackups(Array.isArray(parsed) ? (parsed as MenuBackup[]) : []);
+      } catch {
+        setBackups([]);
+      }
+    });
     fetch('/api/admin/session')
       .then((res) => {
         if (res.ok) setIsAuthenticated(true);
       })
-      .catch(() => {});
+      .catch(() => undefined);
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   const selectedItem = config?.items.find((i) => i.id === selectedItemId) || null;
@@ -315,19 +333,19 @@ export default function MenuAdmin() {
   // Backup system (versioned snapshots of the full menu + options config)
   const BACKUPS_KEY = backupsStorageKey();
   const MAX_BACKUPS = 10;
-  const [backups, setBackups] = useState<any[]>([]);
   const [showBackupsModal, setShowBackupsModal] = useState(false);
 
-  function loadBackups() {
+  function loadBackups(): MenuBackup[] {
     try {
       const raw = localStorage.getItem(BACKUPS_KEY);
-      return raw ? JSON.parse(raw) : [];
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed as MenuBackup[] : [];
     } catch {
       return [];
     }
   }
 
-  function persistBackups(list: any[]) {
+  function persistBackups(list: MenuBackup[]) {
     localStorage.setItem(BACKUPS_KEY, JSON.stringify(list.slice(0, MAX_BACKUPS)));
     setBackups(list.slice(0, MAX_BACKUPS));
   }
@@ -360,7 +378,7 @@ export default function MenuAdmin() {
     });
   }
 
-  function restoreBackup(backup: any) {
+  function restoreBackup(backup: MenuBackup) {
     if (!confirm('Restore this backup? Current editor changes will be replaced (you can backup first).')) return;
 
     const restoredConfig = JSON.parse(JSON.stringify(backup.config));
@@ -377,7 +395,7 @@ export default function MenuAdmin() {
   function deleteBackup(id: string) {
     if (!confirm('Delete this backup permanently?')) return;
     const current = loadBackups();
-    const filtered = current.filter((b: any) => b.id !== id);
+    const filtered = current.filter((b: MenuBackup) => b.id !== id);
     persistBackups(filtered);
     toast.info('Backup deleted');
   }
@@ -397,7 +415,7 @@ export default function MenuAdmin() {
   // Lightweight scraper for text you copy-paste from a Bakesy PDF (open PDF → select all → copy)
   function scrapeBakesyRawText(raw: string) {
     const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-    const qMap = new Map<string, any>();
+    const qMap = new Map<string, ScrapedQuestion>();
 
     const qRegex = /^([A-Z][A-Za-z\s\-\/()]{3,50}?)\s*[:\-–—]\s*(.+)$/;
 
@@ -431,7 +449,7 @@ export default function MenuAdmin() {
       if (importMode === 'json') {
         const parsed = JSON.parse(importText) as MenuConfig;
         if (!parsed || !Array.isArray(parsed.items)) throw new Error("Must be a MenuConfig with 'items' array.");
-        const valid = parsed.items.filter((it: any) => it.id && it.name);
+        const valid = parsed.items.filter((it: MenuItem) => it.id && it.name);
         if (!valid.length) throw new Error("No valid items.");
         newConfig = { ...parsed, items: valid };
       } else {
@@ -452,7 +470,7 @@ export default function MenuAdmin() {
             description: "Scraped from Bakesy PDF text. Please review every price and condition.",
             category: "From Bakesy",
             basePrice: 50,
-            questions: scrapedQs.map((q: any, i: number) => ({
+            questions: scrapedQs.map((q: ScrapedQuestion, i: number) => ({
               id: `qb-${i}`,
               label: q.label,
               type: q.options.length > 4 ? 'select' : 'radio',
@@ -479,8 +497,9 @@ export default function MenuAdmin() {
         setHasUnsavedChanges(false);
         toast.success("Live! Refresh the customer site.");
       }
-    } catch (e: any) {
-      toast.error("Import error: " + (e.message || e));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Import failed';
+      toast.error(`Import error: ${message}`);
     }
   }
 
@@ -495,7 +514,7 @@ export default function MenuAdmin() {
           </div>
 
           <div className="mt-8">
-            <label className="text-sm text-[#5C4636]">Admin Password</label>
+            <label className="text-sm text-[#5C4636]">Password</label>
             <input
               type="password"
               value={password}
@@ -517,7 +536,7 @@ export default function MenuAdmin() {
               </p>
             )}
             <p className="mt-4 text-center text-xs text-[#6B5F52]">
-              This editor lets you change prices, questions, and options without touching code.
+              For the bakery owners. It opens the menu editor and the shop report.
             </p>
           </div>
 
@@ -558,7 +577,9 @@ export default function MenuAdmin() {
             <button onClick={handleReset} className="px-5 py-2 rounded-full text-sm text-red-600 hover:bg-red-50">
               Reset to Defaults
             </button>
-            <Link href="/" className="px-5 py-2 rounded-full border text-sm">View Customer Site →</Link>
+            <button onClick={handleExport} className="px-5 py-2 rounded-full border border-[#D4C5B0] text-sm">Export JSON</button>
+            <Link href="/analytics" className="px-5 py-2 rounded-full border text-sm">Shop report</Link>
+            <Link href="/" className="px-5 py-2 rounded-full border text-sm">View customer site</Link>
           </div>
         </div>
       </div>
@@ -646,7 +667,7 @@ export default function MenuAdmin() {
               <strong>Migrating from Bakesy PDFs?</strong><br />
               Two easy options:<br />
               • Run <code>npx tsx scripts/extract-bakesy-questions-from-pdfs.ts ./pdfs-folder</code> (best for many files)<br />
-              • Or click <strong>Import JSON</strong> → switch to "Bakesy PDF Text" tab and paste raw copied text from a PDF.
+              • Or click <strong>Import JSON</strong> and switch to the Bakesy PDF text tab, then paste copied text from a PDF.
             </div>
           </div>
         </div>
@@ -774,7 +795,7 @@ export default function MenuAdmin() {
                           <label className="text-xs">Type</label>
                           <select
                             value={question.type}
-                            onChange={(e) => updateQuestion(question.id, { type: e.target.value as any })}
+                            onChange={(e) => updateQuestion(question.id, { type: e.target.value as Question['type'] })}
                             className="mt-1 w-full rounded-xl border px-3 py-2 text-sm"
                           >
                             <option value="select">Select (dropdown)</option>
@@ -923,7 +944,7 @@ export default function MenuAdmin() {
                                   value={cond.operator}
                                   onChange={(e) => {
                                     const newVisibleIf = [...(question.visibleIf || [])];
-                                    newVisibleIf[condIndex] = { ...newVisibleIf[condIndex], operator: e.target.value as any };
+                                    newVisibleIf[condIndex] = { ...newVisibleIf[condIndex], operator: e.target.value as Operator };
                                     updateQuestion(question.id, { visibleIf: newVisibleIf });
                                   }}
                                   className="rounded-lg border px-2 py-1 text-sm mt-0.5"
@@ -1011,7 +1032,7 @@ export default function MenuAdmin() {
             ) : (
               <p className="text-sm text-[#6B5F52] mb-4">
                 Open a Bakesy order PDF → Select All → Copy → Paste the text here.
-                We'll try to pull out the questions and options automatically.
+                We will try to pull out the questions and options automatically.
               </p>
             )}
 
@@ -1057,10 +1078,10 @@ export default function MenuAdmin() {
             </div>
 
             {backups.length === 0 ? (
-              <p className="text-sm text-[#6B5F52]">No backups yet. Use "Backup Now" to create your first snapshot of the full menu + options config.</p>
+              <p className="text-sm text-[#6B5F52]">No backups yet. Use Backup Now to create your first snapshot of the full menu and options.</p>
             ) : (
               <div className="space-y-3">
-                {backups.map((b, idx) => (
+                {backups.map((b) => (
                   <div key={b.id} className="flex items-center justify-between border border-[#D4C5B0] rounded-2xl p-4 bg-[#F8F4EC]">
                     <div>
                       <div className="font-medium text-sm">{new Date(b.timestamp).toLocaleString()}</div>
@@ -1107,7 +1128,7 @@ export default function MenuAdmin() {
             </div>
 
             <p className="mt-3 text-[10px] text-[#6B5F52]">
-              Backups are stored in this browser only (localStorage). Use "Download" for off-device safety. Restoring loads into the editor — remember to Save Changes (Live) afterward.
+              Backups are stored in this browser only. Use Download for a copy off this device. Restoring loads into the editor. Remember to save changes afterward.
             </p>
           </div>
         </div>

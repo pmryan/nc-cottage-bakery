@@ -54,6 +54,8 @@ The script copies `overlay/**` onto the repo root (overwrite), copies `site.json
 
 If those env vars are unset, you get a one-line log and the template defaults.
 
+See [TENANT.md](./TENANT.md) for a new bakery: profile fields, overlay layout, and which environment variables to set. Builds use Webpack (`next build --webpack`) because of a Turbopack bug with Google fonts.
+
 Branding defaults live in `lib/site.ts` / `site.json`: bakery name **Your NC Cottage Bakery**, emoji **🧁**, localStorage prefix **bakery-configurator**. Set `canonicalOrigin` + `aliasHosts` in `site.json` to emit 308 redirects from alias hosts.
 
 ### Secrets and logins (Google, Square, Gmail SMTP)

@@ -77,8 +77,6 @@ export async function POST(request: Request) {
       },
       { status: 503 }
     );
-  } else {
-    console.info(`[email-login] Gmail SMTP is not configured. Dev sign-in link for ${email}: ${link}`);
   }
 
   return NextResponse.json({

@@ -5,9 +5,18 @@ import {
   adminSessionToken,
   secretsEqual,
 } from '@/lib/admin-auth';
+import { clientIp, isAllowedOrigin, rateLimit } from '@/lib/rate-limit';
 import { getSecret } from '@/lib/secrets';
 
+export const runtime = 'nodejs';
+
 export async function POST(request: Request) {
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 403 });
+  }
+  if (rateLimit(`admin-login:${clientIp(request)}`, 30, 15 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Too many attempts. Wait a few minutes.' }, { status: 429 });
+  }
   const expected = getSecret('ADMIN_PASSWORD');
   if (!expected) {
     return NextResponse.json(

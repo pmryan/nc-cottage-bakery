@@ -1,0 +1,88 @@
+# Tenant setup
+
+`nc-cottage-bakery` is the platform. A bakery is a tenant: brand, menu, contact, legal copy, and colors live in an overlay, not in this repository.
+
+Sprinkled Forest Bakery is one tenant. Its brand is not hard-coded here. The live site stays on its own Vercel project and its own overlay. Do not turn off that project's shop hold until the owner approves it.
+
+## What the overlay contains
+
+Point `SITE_CONFIG_DIR` at a local folder, or `SITE_CONFIG_REPO` at a git repo. `scripts/apply-site-config.mjs` runs before `next dev` and `next build`.
+
+```
+overlay-repo/
+  site.json          copied over this repo's site.json
+  menu-config.ts     copied to lib/menu-config.ts when present
+  overlay/           copied onto the repo root (pages, images, copy)
+```
+
+`site.json` is the bakery profile every screen reads:
+
+| Field | Used for |
+| --- | --- |
+| `bakeryName`, `tagline`, `brandEmoji` | Header, hero, login, admin, hold page, email |
+| `location`, `contactPhone`, `contactEmail`, `pickupAddress` | Contact line, footer, checkout |
+| `cottageLawNotice` | The notice under the hero |
+| `mainSiteUrl`, `mainSiteLabel` | Optional link back to a marketing site. Hidden when empty |
+| `deliveryFee`, `taxRate`, `taxLabel` | The single estimated total in the cart and at checkout |
+| `storagePrefix` | Cart, orders, and analytics tenant id in this browser and on this server |
+| `theme` | Six hex colors: `bg`, `bgAlt`, `text`, `muted`, `primary`, `primaryDark`, `border` |
+| `canonicalOrigin`, `aliasHosts` | 308 redirects from alias hosts |
+
+`site.json` may also include `publicEnv` for public `NEXT_PUBLIC_*` values. The apply script will not write secrets (`SQUARE_*`, anything ending in `_SECRET`, `_PASSWORD`, or `_TOKEN`) into production env files.
+
+A real `NEXT_PUBLIC_*` value overrides the matching `site.json` field. Placeholder text such as `Your Bakery Name` or `hello@yourdomain.com` does not.
+
+Menu items, questions, and prices belong in `menu-config.ts` (or the admin editor, which saves to this browser only). Question labels are shown as written. Use customer words such as "Flavor", not internal names.
+
+## New bakery
+
+1. Fork or clone `nc-cottage-bakery`.
+2. Create a private config repo with `site.json` and `menu-config.ts`.
+3. Create a Vercel project for that bakery. Do not reuse the Sprinkled Forest project.
+4. Set the variables below in that project's environment settings, not in git.
+5. Build with Webpack: `npm run build` already runs `next build --webpack`.
+6. Leave `SITE_BUILD_IN_PROGRESS` unset or `on` until the owner has reviewed the shop. Unset means the hold is on for Vercel production and off everywhere else. Set it to `off` only when that bakery should take orders.
+7. Use Square **sandbox** until payments are intentionally switched. This app refuses a production Square environment on Vercel preview deployments.
+
+## Environment variables
+
+Set these in Vercel → Project → Settings → Environment Variables, or in gitignored `.env.local` for local work. Never commit values.
+
+| Name | Where | Purpose |
+| --- | --- | --- |
+| `SITE_CONFIG_REPO` | Build | Git URL of the tenant overlay |
+| `SITE_CONFIG_REF` | Build | Branch or tag. Optional |
+| `SITE_CONFIG_TOKEN` | Build | Read token for a private overlay repo |
+| `SITE_CONFIG_DIR` | Local build | Folder instead of a git clone |
+| `SITE_BUILD_IN_PROGRESS` | Runtime | `on` holds the shop. `off` shows it. Unset holds Vercel production only |
+| `AUTH_SECRET` | Runtime | Signs customer sessions and owner cookies |
+| `ADMIN_PASSWORD` | Runtime | Shared owner password for `/admin` and `/analytics` |
+| `OWNER_EMAILS` | Runtime | Optional comma-separated emails that may open `/analytics` after customer sign-in |
+| `AUTH_URL` | Runtime | Leave unset on Vercel. Do not set it to `http://localhost:3000` on a public host |
+| `EMAIL_SERVER_HOST` | Runtime | `smtp.gmail.com` |
+| `EMAIL_SERVER_PORT` | Runtime | `587` |
+| `EMAIL_SERVER_USER` | Runtime | Gmail address that sends magic links |
+| `EMAIL_SERVER_PASSWORD` | Runtime | Google app password |
+| `EMAIL_FROM` | Runtime | From line, for example `Bakery Name <orders@example.com>` |
+| `SQUARE_ACCESS_TOKEN` | Runtime | Sandbox access token until go-live. Not the application id |
+| `SQUARE_LOCATION_ID` | Runtime | Square location |
+| `SQUARE_ENVIRONMENT` | Runtime | `sandbox` until go-live. Production is blocked on preview deployments |
+| `BLOB_READ_WRITE_TOKEN` | Runtime | Optional. Customer photo uploads fail closed without it |
+| `ANALYTICS_STORE` | Runtime | `file` on a single machine, or `none`. Vercel has no durable store yet |
+| `NEXT_PUBLIC_DELIVERY_FEE` | Build | Optional override of `site.json` `deliveryFee` |
+| `NEXT_PUBLIC_TAX_RATE` | Build | Optional override. Decimal, maximum 0.25 |
+| `SECRETS_FILE` | Local tests | Redirects connector writes away from `.env.local` |
+
+Square sandbox, Gmail, and the domain are not in this repo. The domain is attached in the Vercel project for that tenant. Sprinkled Forest production is `www.sprinkledforestbakery.com` on the private tenant project. This pull request does not change that project's variables and does not deploy it.
+
+## Analytics
+
+`/analytics` is the owner report. It uses the owner password, or a signed-in email listed in `OWNER_EMAILS`. It does not create separate user accounts.
+
+Without `ANALYTICS_STORE=file` on a long-running server, the page says the numbers are unavailable. It does not fill in sample traffic unless someone opens the labeled sample layout. Practice checkouts (`DEV-` order ids) are counted separately and are not revenue. No card is charged in that mode.
+
+Orders saved under Account stay in that browser. They are not a shared database.
+
+## Hold page
+
+While the hold is on, `/`, `/menu`, `/checkout`, and `/order/*` show "Site build in progress". `/login`, `/admin`, `/account`, `/analytics`, and `/api` stay open. Any other path returns a 404.

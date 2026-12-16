@@ -1,3 +1,5 @@
+import { profile } from './site';
+
 export function isUsablePhone(value: string): boolean {
   const digits = value.replace(/\D/g, '');
   if (digits.length < 10 || digits.length > 15) return false;
@@ -12,7 +14,5 @@ export function isUsableCheckoutEmail(value: string): boolean {
 }
 
 export function deliveryFeeDollars(): number {
-  const raw = process.env.NEXT_PUBLIC_DELIVERY_FEE;
-  const n = raw ? Number(raw) : 15;
-  return Number.isFinite(n) && n >= 0 ? n : 15;
+  return profile.deliveryFee;
 }

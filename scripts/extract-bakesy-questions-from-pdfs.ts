@@ -17,16 +17,29 @@ import fs from 'fs';
 import path from 'path';
 import { bakeryName } from '../lib/site';
 
-// pdf-parse v2 API (the installed version exports PDFParse class, not a direct function)
-let _PDFParse: any = null;
+type PdfParser = {
+  getText: () => Promise<{ text?: string }>;
+  destroy?: () => Promise<void>;
+};
+type PdfParseCtor = new (opts: { data: Buffer }) => PdfParser;
 
-async function getPDFParseConstructor() {
-  if (!_PDFParse) {
-    const mod = await import('pdf-parse');
-    // In v2 the constructor is exported as PDFParse on the module
-    _PDFParse = (mod as any).PDFParse || (mod as any).default?.PDFParse || (mod as any).default;
+let pdfParseCtor: PdfParseCtor | null = null;
+
+async function getPDFParseConstructor(): Promise<PdfParseCtor> {
+  if (!pdfParseCtor) {
+    const mod = (await import('pdf-parse')) as {
+      PDFParse?: PdfParseCtor;
+      default?: PdfParseCtor | { PDFParse?: PdfParseCtor };
+    };
+    const fromDefault =
+      mod.default && typeof mod.default === 'object' && 'PDFParse' in mod.default
+        ? mod.default.PDFParse
+        : undefined;
+    const ctor = mod.PDFParse || fromDefault || (typeof mod.default === 'function' ? mod.default : undefined);
+    if (!ctor) throw new Error('pdf-parse PDFParse export was not found');
+    pdfParseCtor = ctor;
   }
-  return _PDFParse;
+  return pdfParseCtor;
 }
 
 interface DiscoveredOption {
@@ -83,7 +96,6 @@ async function extractTextFromPdf(filePath: string): Promise<string> {
 
 function parsePdfText(rawText: string): { itemName?: string; questions: DiscoveredQuestion[] } {
   const lines = rawText.split('\n').map(l => l.trim()).filter(Boolean);
-  const questions: DiscoveredQuestion[] = [];
   let currentItem: string | undefined;
 
   // Try to find the main product name
@@ -239,10 +251,11 @@ async function main() {
         }
       });
 
-    } catch (err: any) {
-      console.warn(`  Skipping ${path.basename(file)}: ${err?.message || err}`);
-      if (err?.stack) {
-        console.warn('  Stack:', err.stack.split('\n').slice(0, 3).join('\n'));
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.warn(`  Skipping ${path.basename(file)}: ${message}`);
+      if (error instanceof Error && error.stack) {
+        console.warn('  Stack:', error.stack.split('\n').slice(0, 3).join('\n'));
       }
     }
   }

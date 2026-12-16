@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 function adminPassword(): string {
-  const file = path.join(process.cwd(), '.env.local');
+  const override = path.join(process.cwd(), '.data', 'e2e-secrets.env');
+  const file = fs.existsSync(override) ? override : path.join(process.cwd(), '.env.local');
   const text = fs.readFileSync(file, 'utf8');
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();

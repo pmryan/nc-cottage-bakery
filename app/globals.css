@@ -33,10 +33,22 @@ h1, h2, .display {
   font-feature-settings: "tnum", "lnum";
 }
 
+html {
+  color-scheme: light;
+  background: var(--color-bg);
+}
+
 body {
   font-family: var(--font-sans);
   background: var(--color-bg);
   color: var(--color-text);
+}
+
+@media (prefers-color-scheme: dark) {
+  html {
+    color-scheme: light;
+    background: var(--color-bg);
+  }
 }
 
 /* Card and surface styles */
@@ -134,11 +146,10 @@ label {
 
 /* Question containers in configurator */
 .question-group {
-  padding: 1.25rem;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: #F8F4EC;
-  margin-bottom: 1rem;
+  padding: 0 0 1.25rem;
+  border: 0;
+  background: transparent;
+  margin-bottom: 0.25rem;
 }
 
 .question-group.hidden {
@@ -147,9 +158,8 @@ label {
 
 /* Price breakdown */
 .price-breakdown {
-  background: #F1EBE0;
-  border: 1px solid #D4C5B0;
-  border-radius: 10px;
+  background: transparent;
+  border: 0;
 }
 
 /* Cart */

@@ -46,7 +46,7 @@ export const CONNECTORS: ConnectorDefinition[] = [
         label: 'Auth URL',
         secret: false,
         placeholder: 'http://localhost:3000',
-        help: 'Canonical site origin. Set this in production to your public URL.',
+        help: 'Leave blank on Vercel. A localhost value must not be copied to a public site.',
       },
     ],
     requiredKeys: ['AUTH_SECRET', 'ADMIN_PASSWORD'],

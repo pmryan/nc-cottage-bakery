@@ -159,8 +159,12 @@ Before pointing customers at the site:
   For stronger security later, wire the admin behind a real NextAuth session + email allow-list.
 
 - **Square credentials**  
-  Use **real production** `SQUARE_ACCESS_TOKEN` + `SQUARE_LOCATION_ID` (and `SQUARE_ENVIRONMENT=production`) only on your production Vercel project.  
-  Never put production Square tokens on preview / branch deployments.
+  Use sandbox `SQUARE_ACCESS_TOKEN` + `SQUARE_LOCATION_ID` with `SQUARE_ENVIRONMENT=sandbox` until go-live.  
+  Never put production Square tokens on preview / branch deployments. Preview deployments reject `SQUARE_ENVIRONMENT=production`.
+
+- **Shop hold**  
+  On Vercel production, the shop stays on the "Site build in progress" page until `SITE_BUILD_IN_PROGRESS=off`.  
+  Do not set that to off for sprinkledforestbakery.com until the owner approves the shop. See TENANT.md.
 
 - **OAuth / social login callbacks** (Important if using login)  
   Add client ID + secret in Vercel env vars (or `/admin` → Connectors locally).  

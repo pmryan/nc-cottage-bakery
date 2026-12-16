@@ -1,10 +1,11 @@
 'use client';
+/* eslint-disable @next/next/no-img-element */
 
 import { useState, useMemo, useEffect } from 'react';
-import { X, ShoppingCart, AlertCircle } from 'lucide-react';
+import { X, ShoppingCart } from 'lucide-react';
 import { MenuItem, AnswerValue, ConfiguredItem, InspirationImage } from '@/lib/types';
 import { isQuestionVisible } from '@/lib/conditions';
-import { calculateConfiguredPrice, formatBreakdownForSquare } from '@/lib/pricing';
+import { calculateConfiguredPrice } from '@/lib/pricing';
 import { QuestionRenderer } from './QuestionRenderer';
 import { addToCart, updateCartItem } from '@/lib/cart';
 import { toast } from 'sonner';
@@ -29,32 +30,33 @@ export function ConfiguratorModal({
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [inspirationImages, setInspirationImages] = useState<InspirationImage[]>([]);
   const [isAdding, setIsAdding] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   // Initialize from existing cart item or defaults
   useEffect(() => {
     if (!item) return;
-
-    if (existingCartItem) {
-      setSelections(existingCartItem.selections);
-      setQuantity(existingCartItem.quantity);
-      setSpecialInstructions(existingCartItem.specialInstructions || '');
-      setInspirationImages(existingCartItem.inspirationImages || []);
-    } else {
-      // Set smart defaults
+    const frame = requestAnimationFrame(() => {
+      if (existingCartItem) {
+        setSelections(existingCartItem.selections);
+        setQuantity(existingCartItem.quantity);
+        setSpecialInstructions(existingCartItem.specialInstructions || '');
+        setInspirationImages(existingCartItem.inspirationImages || []);
+        return;
+      }
       const defaults: Record<string, AnswerValue> = {};
-      item.questions.forEach((q) => {
-        if (q.defaultValue !== undefined) {
-          defaults[q.id] = q.defaultValue;
-        } else if (q.type === 'multi') {
-          defaults[q.id] = [];
-        } else if (q.type === 'checkbox') {
-          defaults[q.id] = false;
-        }
-      });
+      const limit = Math.min(item.questions.length, 40);
+      for (let i = 0; i < limit; i++) {
+        const question = item.questions[i];
+        if (question.defaultValue !== undefined) defaults[question.id] = question.defaultValue;
+        else if (question.type === 'multi') defaults[question.id] = [];
+        else if (question.type === 'checkbox') defaults[question.id] = false;
+      }
       setSelections(defaults);
       setQuantity(item.minQuantity || 1);
       setSpecialInstructions('');
-    }
+      setFieldErrors({});
+    });
+    return () => cancelAnimationFrame(frame);
   }, [item, existingCartItem]);
 
   // Live price calculation (re-runs whenever selections or quantity change)
@@ -75,6 +77,12 @@ export function ConfiguratorModal({
 
   function updateSelection(questionId: string, value: AnswerValue) {
     setSelections((prev) => ({ ...prev, [questionId]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[questionId]) return prev;
+      const next = { ...prev };
+      delete next[questionId];
+      return next;
+    });
   }
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -149,30 +157,33 @@ export function ConfiguratorModal({
     setInspirationImages((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function validate(): string | null {
-    if (!item) return 'No item selected';
-
-    for (const q of visibleQuestions) {
+  function validate(): Record<string, string> {
+    const errors: Record<string, string> = {};
+    if (!item) return errors;
+    const limit = Math.min(visibleQuestions.length, 40);
+    for (let i = 0; i < limit; i++) {
+      const q = visibleQuestions[i];
       if (!q.required) continue;
       const val = selections[q.id];
-
-      if (val === undefined || val === null || val === '') return `Please answer: ${q.label}`;
-      if (Array.isArray(val) && val.length === 0) return `Please select at least one option for: ${q.label}`;
-      if (typeof val === 'number' && val <= 0) return `Please enter a valid number for: ${q.label}`;
+      const empty =
+        val === undefined || val === null || val === '' ||
+        (Array.isArray(val) && val.length === 0) ||
+        (typeof val === 'number' && val <= 0);
+      if (empty) errors[q.id] = 'Add this to continue.';
     }
-
     const minQty = item.minQuantity || 1;
-    if (quantity < minQty) return `Minimum quantity for this item is ${minQty}`;
-
-    return null;
+    if (quantity < minQty) errors.quantity = `Minimum is ${minQty}.`;
+    return errors;
   }
 
   async function handleAddToCart() {
     if (!item || !priceCalc) return;
 
-    const validationError = validate();
-    if (validationError) {
-      toast.error(validationError);
+    const errors = validate();
+    setFieldErrors(errors);
+    const firstId = Object.keys(errors)[0];
+    if (firstId) {
+      document.getElementById(firstId === 'quantity' ? 'question-quantity' : `question-${firstId}`)?.scrollIntoView({ block: 'center' });
       return;
     }
 
@@ -205,9 +216,20 @@ export function ConfiguratorModal({
         toast.success(`${quantity} × ${item.name} added to cart`);
       }
 
+      fetch('/api/analytics/event', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'add_to_cart',
+          path: '/',
+          itemId: item.id,
+          itemName: item.name,
+        }),
+        keepalive: true,
+      }).catch(() => undefined);
       onAddedToCart?.();
       onClose();
-    } catch (err) {
+    } catch {
       toast.error('Something went wrong adding to cart');
     } finally {
       setIsAdding(false);
@@ -216,11 +238,7 @@ export function ConfiguratorModal({
 
   if (!item) return null;
 
-  if (process.env.NODE_ENV !== 'production') {
-    const msg = 'ConfiguratorModal rendered for item ' + item.name;
-    console.log(msg);
-    if (typeof window !== 'undefined' && (window as any).debugLog) (window as any).debugLog(msg);
-  }
+  const mentionsDiet = visibleQuestions.some((question) => /diet|allerg/i.test(`${question.id} ${question.label}`));
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-start sm:justify-center sm:p-4 sm:pt-8"
@@ -234,7 +252,7 @@ export function ConfiguratorModal({
         {/* Header */}
         <div className="flex items-start justify-between border-b border-[#D4C5B0] px-8 py-6">
           <div>
-            <div className="text-xs uppercase tracking-[2px] text-[#5C6B57] font-medium">
+            <div className="text-sm text-[var(--color-text-muted)]">
               {item.category}
             </div>
             <h2 className="section-title mt-1 text-3xl tracking-[-0.025em]">{item.name}</h2>
@@ -251,14 +269,13 @@ export function ConfiguratorModal({
         <div className="grid gap-8 p-8 md:grid-cols-5 overflow-y-auto flex-1 min-h-0 overscroll-contain touch-pan-y">
           {/* Questions Column */}
           <div className="md:col-span-3 space-y-1">
-            <p className="mb-4 text-sm text-[#6B5646]">
-              Answer the questions below. Options and pricing update automatically based on your choices.
+            <p className="mb-4 text-sm text-[var(--color-text-muted)]">
+              The price updates as you choose options.
             </p>
 
-            {/* Quantity (always visible, special handling) */}
-            <div className="question-group mb-5">
+            <div className="question-group" id="question-quantity">
               <label className="text-[15px] font-medium">
-                Quantity <span className="text-[#5C6B57]">*</span>
+                Quantity <span className="text-[var(--color-primary)]">*</span>
               </label>
               <div className="mt-2 flex items-center gap-3">
                 <input
@@ -268,11 +285,12 @@ export function ConfiguratorModal({
                   value={quantity}
                   onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
                 />
-                <span className="text-sm text-[#6B5646]">
+                <span className="text-sm text-[var(--color-text-muted)]">
                   minimum {item.minQuantity || 1}
-                  {item.leadTimeDays ? ` • ${item.leadTimeDays}+ day lead time` : ''}
+                  {item.leadTimeDays ? ` · ${item.leadTimeDays}+ day lead time` : ''}
                 </span>
               </div>
+              {fieldErrors.quantity ? <p className="mt-2 text-sm text-red-700">{fieldErrors.quantity}</p> : null}
             </div>
 
             {item.questions.map((question) => (
@@ -282,6 +300,7 @@ export function ConfiguratorModal({
                 value={selections[question.id]}
                 onChange={(val) => updateSelection(question.id, val)}
                 allSelections={selections}
+                error={fieldErrors[question.id]}
               />
             ))}
 
@@ -290,7 +309,7 @@ export function ConfiguratorModal({
               <label className="text-[15px] font-medium">Anything else we should know?</label>
               <textarea
                 className="mt-3 w-full rounded-xl px-4 py-3 text-[15px] min-h-[86px]"
-                placeholder="Delivery instructions, specific color references, design references, dietary details we missed above..."
+                placeholder="Colors, timing, or a note for the kitchen"
                 value={specialInstructions}
                 onChange={(e) => setSpecialInstructions(e.target.value)}
               />
@@ -313,7 +332,6 @@ export function ConfiguratorModal({
                 className="border-2 border-dashed border-[#D4C5B0] rounded-2xl p-5 sm:p-6 text-center active:bg-[#F1EBE0] hover:border-[#5C6B57] transition cursor-pointer bg-[#F8F4EC] touch-manipulation disabled:opacity-60"
                 onClick={() => !isUploadingImages && document.getElementById('inspiration-upload')?.click()}
               >
-                <div className="text-3xl mb-1.5">📸</div>
                 <div className="text-sm font-medium text-[#2F2A25]">
                   {isUploadingImages ? 'Uploading...' : 'Tap or drop photos here'}
                 </div>
@@ -370,25 +388,23 @@ export function ConfiguratorModal({
           {/* Live Price + Summary Sidebar */}
           <div className="md:col-span-2">
             <div className="sticky top-6 space-y-5">
-              <div className="price-breakdown rounded-2xl p-6">
-                <div className="text-xs uppercase tracking-[2px] text-[#8B6F4E] mb-3">
-                  LIVE PRICE PREVIEW
-                </div>
+              <div>
+                <div className="text-sm text-[var(--color-text-muted)]">Price</div>
 
                 {priceCalc && (
                   <>
-                    <div className="flex items-baseline justify-between border-b border-[#D4C7B3] pb-4">
-                      <div>
-                        <div className="text-sm text-[#6B5646]">Unit price</div>
-                        <div className="price text-4xl font-semibold tabular-nums tracking-tighter">
-                          ${priceCalc.unitPrice.toFixed(2)}
-                        </div>
+                    <div className="mt-2 space-y-1 text-sm">
+                      <div className="flex justify-between">
+                        <span>Each</span>
+                        <span className="tabular-nums">${priceCalc.unitPrice.toFixed(2)}</span>
                       </div>
-                      <div className="text-right text-sm text-[#6B5646]">
-                        × {quantity} ={' '}
-                        <span className="font-semibold text-[#3F2A1E] text-lg tabular-nums">
-                          ${lineTotal.toFixed(2)}
-                        </span>
+                      <div className="flex justify-between">
+                        <span>Quantity</span>
+                        <span className="tabular-nums">{quantity}</span>
+                      </div>
+                      <div className="flex justify-between text-lg font-semibold">
+                        <span>Line total</span>
+                        <span className="tabular-nums">${lineTotal.toFixed(2)}</span>
                       </div>
                     </div>
 
@@ -411,15 +427,10 @@ export function ConfiguratorModal({
               </div>
 
               {/* Cottage law reminder */}
-              <div className="rounded-2xl border border-[#D4C7B3] bg-[#F8F2E9] p-4 text-xs leading-relaxed text-[#6B5646]">
-                <div className="flex gap-2">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#5C6B57]" />
-                  <div>
-                    All items made in a home kitchen per NC cottage food laws. We take allergies
-                    very seriously — please double-check your dietary selections above.
-                  </div>
-                </div>
-              </div>
+              <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
+                Made in a home kitchen.
+                {mentionsDiet ? ' Check the allergy notes above before you add this.' : ''}
+              </p>
 
               {/* Actions */}
               <div className="flex flex-col gap-3 pt-2">
@@ -439,8 +450,8 @@ export function ConfiguratorModal({
                 </button>
               </div>
 
-              <p className="px-1 text-center text-[10px] uppercase tracking-widest text-[#8B6F4E]">
-                Price updates instantly as you change options
+              <p className="text-sm text-[var(--color-text-muted)]">
+                The total changes when the options change.
               </p>
             </div>
           </div>

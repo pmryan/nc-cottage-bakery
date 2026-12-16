@@ -3,8 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import nodemailer from 'nodemailer';
 import { secretsEqual } from './admin-auth';
+import { clientIp, isAllowedOrigin } from './rate-limit';
 import { bakeryName, brandEmoji } from './site';
 import { canWriteLocalSecrets, getSecret, isUsableSecret, publicOrigin } from './secrets';
+
+export { clientIp, isAllowedOrigin };
 
 export { EMAIL_LINK_PROVIDER, safeCallbackUrl } from './email-login-shared';
 const TOKEN_TTL_MS = 15 * 60 * 1000;
@@ -15,7 +18,7 @@ const USED_PATH = path.join(process.cwd(), '.data', 'used-email-tokens.json');
 
 const emailHits = new Map<string, number[]>();
 const ipHits = new Map<string, number[]>();
-let usedTokens = new Map<string, number>();
+const usedTokens = new Map<string, number>();
 
 export function normalizeEmail(value: string): string | null {
   const email = value.trim().toLowerCase();
@@ -49,23 +52,6 @@ function tooMany(map: Map<string, number[]>, key: string, limit: number, now: nu
   next.push(now);
   map.set(key, next);
   return false;
-}
-
-export function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0]?.trim() || 'unknown';
-  return request.headers.get('x-real-ip') || 'unknown';
-}
-
-export function isAllowedOrigin(request: Request): boolean {
-  const origin = request.headers.get('origin');
-  if (!origin) return true;
-  try {
-    const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
-    return new URL(origin).host === host;
-  } catch {
-    return false;
-  }
 }
 
 export function isRateLimited(email: string, ip: string): boolean {

@@ -1,42 +1,59 @@
 import { put } from '@vercel/blob';
 import { NextResponse } from 'next/server';
 import { getSecret } from '@/lib/secrets';
+import { clientIp, isAllowedOrigin, rateLimit } from '@/lib/rate-limit';
+
+const MAX_BYTES = 4 * 1024 * 1024;
+const ALLOWED = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
-  const formData = await request.formData();
-  const file = formData.get('file') as File;
+  if (!isAllowedOrigin(request)) {
+    return NextResponse.json({ error: 'Invalid request' }, { status: 403 });
+  }
+  if (rateLimit(`upload:${clientIp(request)}`, 12, 60_000)) {
+    return NextResponse.json({ error: 'Too many uploads. Wait a minute.' }, { status: 429 });
+  }
 
-  if (!file) {
+  const token = getSecret('BLOB_READ_WRITE_TOKEN');
+  if (!token) {
+    return NextResponse.json({ error: 'Photo upload is not configured.' }, { status: 503 });
+  }
+
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return NextResponse.json({ error: 'Invalid upload' }, { status: 400 });
+  }
+  const file = formData.get('file');
+  if (!(file instanceof File)) {
     return NextResponse.json({ error: 'No file provided' }, { status: 400 });
   }
-
-  // Basic validation
-  if (!file.type.startsWith('image/')) {
-    return NextResponse.json({ error: 'Only images are allowed' }, { status: 400 });
+  if (!ALLOWED.has(file.type)) {
+    return NextResponse.json({ error: 'Use a JPEG, PNG, or WebP image' }, { status: 400 });
+  }
+  if (file.size <= 0 || file.size > MAX_BYTES) {
+    return NextResponse.json({ error: 'File must be under 4MB' }, { status: 400 });
   }
 
-  if (file.size > 4 * 1024 * 1024) {
-    return NextResponse.json({ error: 'File too large (max 4MB)' }, { status: 400 });
-  }
-
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80) || 'photo';
   try {
-    // Basic filename sanitization (prevent path traversal junk in the blob key)
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 80);
-    const token = getSecret('BLOB_READ_WRITE_TOKEN');
     const blob = await put(`inspiration/${Date.now()}-${safeName}`, file, {
       access: 'public',
       contentType: file.type,
-      ...(token ? { token } : {}),
+      token,
     });
-
     return NextResponse.json({
       url: blob.url,
-      name: file.name,
+      dataUrl: blob.url,
+      name: safeName,
       size: file.size,
       type: file.type,
     });
-  } catch (error) {
-    console.error('Blob upload failed:', error);
+  } catch {
+    console.error('Blob upload failed');
     return NextResponse.json({ error: 'Upload failed' }, { status: 500 });
   }
 }

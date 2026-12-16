@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { getSecret } from './secrets';
 
-export const ADMIN_COOKIE = 'sfb_admin';
+export const ADMIN_COOKIE = 'bakery_admin';
 const SESSION_TTL_SECONDS = 60 * 60 * 12;
 
 function signingKey(): string | null {
@@ -28,10 +28,15 @@ export function adminCookieOptions() {
   };
 }
 
-export function adminSessionToken(): string | null {
+export function adminSessionToken(nowSeconds = Math.floor(Date.now() / 1000)): string | null {
   const key = signingKey();
   if (!key) return null;
-  return createHmac('sha256', key).update('sfb-admin-session-v1').digest('hex');
+  const payload = Buffer.from(
+    JSON.stringify({ v: 1, exp: nowSeconds + SESSION_TTL_SECONDS }),
+    'utf8',
+  ).toString('base64url');
+  const mac = createHmac('sha256', key).update(payload).digest('base64url');
+  return `${payload}.${mac}`;
 }
 
 export function secretsEqual(a: string, b: string): boolean {
@@ -42,12 +47,22 @@ export function secretsEqual(a: string, b: string): boolean {
   const bPad = Buffer.alloc(len);
   aBuf.copy(aPad);
   bBuf.copy(bPad);
-  const sameLength = aBuf.length === bBuf.length;
-  return timingSafeEqual(aPad, bPad) && sameLength;
+  return timingSafeEqual(aPad, bPad) && aBuf.length === bBuf.length;
 }
 
-export function isValidAdminCookie(value: string | undefined): boolean {
-  const expected = adminSessionToken();
-  if (!expected || !value) return false;
-  return secretsEqual(value, expected);
+export function isValidAdminCookie(value: string | undefined, nowSeconds = Math.floor(Date.now() / 1000)): boolean {
+  const key = signingKey();
+  if (!key || !value) return false;
+  const parts = value.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, mac] = parts;
+  if (!payload || !mac) return false;
+  const expected = createHmac('sha256', key).update(payload).digest('base64url');
+  if (!secretsEqual(mac, expected)) return false;
+  try {
+    const data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { exp?: number };
+    return typeof data.exp === 'number' && data.exp > nowSeconds;
+  } catch {
+    return false;
+  }
 }

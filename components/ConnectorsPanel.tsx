@@ -57,7 +57,10 @@ export function ConnectorsPanel() {
   }
 
   useEffect(() => {
-    load().catch(() => {});
+    const frame = requestAnimationFrame(() => {
+      load().catch(() => undefined);
+    });
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function setDraft(connectorId: string, key: string, value: string) {
