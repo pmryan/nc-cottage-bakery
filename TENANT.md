@@ -55,10 +55,9 @@ Set these in Vercel → Project → Settings → Environment Variables, or in gi
 | `SITE_CONFIG_TOKEN` | Build | Read token for a private overlay repo |
 | `SITE_CONFIG_DIR` | Local build | Folder instead of a git clone |
 | `SITE_BUILD_IN_PROGRESS` | Runtime | `on` holds the shop. `off` shows it. Unset holds Vercel production only |
-| `AUTH_SECRET` | Runtime | Signs customer sessions and owner cookies |
-| `ADMIN_PASSWORD` | Runtime | Shared owner password for `/admin` and `/analytics`. Stays valid until each owner has their own |
-| `OWNER_PASSWORD_PATRICK` | Runtime | Optional. Patrick's own sign-in. Leave unset to keep the shared password |
-| `OWNER_PASSWORD_GINNY` | Runtime | Optional. Ginny's own sign-in. Leave unset to keep the shared password |
+| `AUTH_SECRET` | Runtime | Signs customer sessions, admin cookies, and passkey checks |
+| `ADMIN_USERNAME` | Runtime | Optional. First admin username. Defaults to `admin` |
+| `ADMIN_PASSWORD` | Runtime | Password for that first admin account. Not a shared nameless password |
 | `OWNER_EMAILS` | Runtime | Optional comma-separated emails that may open `/analytics` after customer sign-in |
 | `AUTH_URL` | Runtime | Leave unset on Vercel. Do not set it to `http://localhost:3000` on a public host |
 | `EMAIL_SERVER_HOST` | Runtime | `smtp.gmail.com` |
@@ -90,7 +89,11 @@ That copies `site.json` and `menu-config.ts` onto the working tree for the build
 
 ## Analytics
 
-`/analytics` is the owner report. Patrick and Ginny can each have a sign-in (`OWNER_PASSWORD_PATRICK`, `OWNER_PASSWORD_GINNY`). Until those are set, `ADMIN_PASSWORD` still opens the report, so a review build is not locked out. A signed-in customer email listed in `OWNER_EMAILS` can also open it. The owner page does not name these variables.
+`/admin/login` is the one admin sign-in for the menu editor and `/analytics`. It asks for a username and password, and it can use a passkey. Passkeys are registered by someone who is already signed in. Accounts belong to the bakery, not to named people in the template.
+
+On a local computer, `npm run setup:admin` saves the first account from `ADMIN_PASSWORD` without printing it. The username is `admin` unless `ADMIN_USERNAME` is set. The same pair still works for the first sign-in when no account is saved yet, including a review deploy that already has `ADMIN_PASSWORD`. Extra accounts and passkeys are saved with photo storage (`BLOB_READ_WRITE_TOKEN`) or `POSTGRES_URL` when one of those is already set. This repo does not create either store. Without them, a normal computer keeps `.data/admins/`, and a hosted copy keeps accounts only until that copy stops. The admin page does not name these variables.
+
+A signed-in customer email listed in `OWNER_EMAILS` can still open the report. The page does not name that variable.
 
 Counts are saved with the bakery photo storage when `BLOB_READ_WRITE_TOKEN` is already configured. If that is missing and `POSTGRES_URL` is set, counts go to Postgres. This repo does not create either store and does not change Vercel project settings. Without both, a normal computer keeps `.data/analytics.jsonl`, and Vercel keeps counts only until that copy stops. Practice orders are not revenue. A practice order still shows an average, and it explains notice and repeat customers instead of calling them unavailable.
 

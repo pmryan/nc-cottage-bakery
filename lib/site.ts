@@ -129,25 +129,6 @@ export const profile: BakeryProfile = {
   },
 };
 
-export type BakeryOwner = { id: string; name: string };
-
-export function bakeryOwners(): BakeryOwner[] {
-  const raw = file.owners;
-  if (!Array.isArray(raw)) return [];
-  const owners: BakeryOwner[] = [];
-  const limit = Math.min(raw.length, 8);
-  for (let i = 0; i < limit; i++) {
-    const item = raw[i];
-    if (!item || typeof item !== 'object') continue;
-    const record = item as { id?: unknown; name?: unknown };
-    const id = typeof record.id === 'string' ? record.id.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 24) : '';
-    const name = typeof record.name === 'string' ? record.name.trim().slice(0, 40) : '';
-    if (!id || !name) continue;
-    owners.push({ id, name });
-  }
-  return owners;
-}
-
 export type SiteConfig = {
   canonicalOrigin?: string;
   aliasHosts?: string[];

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { OwnerLogin } from '@/components/OwnerLogin';
+import { AdminAccountsPanel } from '@/components/AdminAccountsPanel';
+import { AdminSignInGate } from '@/components/AdminSignInGate';
 import { getActiveMenuConfig, saveMenuConfig, resetMenuConfig } from '@/lib/menu-config';
 import { MenuConfig, MenuItem, Question, QuestionOption, AnswerValue, Operator } from '@/lib/types';
 
@@ -18,12 +19,13 @@ type ScrapedQuestion = {
 };
 import { QuestionRenderer } from '@/components/QuestionRenderer';
 import { ConnectorsPanel } from '@/components/ConnectorsPanel';
-import { bakeryName, backupsStorageKey, brandEmoji, storagePrefix } from '@/lib/site';
+import { bakeryName, backupsStorageKey, storagePrefix } from '@/lib/site';
 import { toast } from 'sonner';
 import Link from 'next/link';
 
 export default function MenuAdmin() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authChecked, setAuthChecked] = useState(false);
   const [config, setConfig] = useState<MenuConfig | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
@@ -48,9 +50,10 @@ export default function MenuAdmin() {
     });
     fetch('/api/admin/session')
       .then((res) => {
-        if (res.ok) setIsAuthenticated(true);
+        setIsAuthenticated(res.ok);
+        setAuthChecked(true);
       })
-      .catch(() => undefined);
+      .catch(() => setAuthChecked(true));
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -470,25 +473,8 @@ export default function MenuAdmin() {
     }
   }
 
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F8F4EC] p-6">
-        <div className="max-w-sm w-full bg-white rounded-3xl p-8 border border-[#D4C5B0]">
-          <div className="text-center">
-            <div className="mx-auto mb-4 h-12 w-12 rounded-full bg-[#5C6B57] flex items-center justify-center text-white text-2xl">{brandEmoji()}</div>
-            <h1 className="text-2xl font-semibold tracking-tight">{bakeryName()}</h1>
-            <p className="text-[#5C4636] mt-1">Menu Editor</p>
-          </div>
-
-          <OwnerLogin onSuccess={() => setIsAuthenticated(true)} />
-
-          <div className="mt-6 text-center">
-            <Link href="/" className="text-sm text-[#5C6B57] underline">← Back to customer site</Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (!authChecked) return <p className="p-8">Checking sign-in…</p>;
+  if (!isAuthenticated) return <AdminSignInGate />;
 
   if (!config) return <div className="p-8">Loading...</div>;
 
@@ -527,6 +513,7 @@ export default function MenuAdmin() {
       </div>
 
       <div className="max-w-7xl mx-auto px-6 pt-8">
+        <AdminAccountsPanel />
         <ConnectorsPanel />
       </div>
 

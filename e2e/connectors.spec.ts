@@ -23,15 +23,14 @@ function adminPassword(): string {
 }
 
 async function loginAsAdmin(page: Page) {
-  await page.goto('/admin');
-  const password = page.getByPlaceholder('Enter password');
-  await expect(password).toBeVisible();
-  await password.fill(adminPassword());
+  await page.goto('/admin/login?next=/admin');
+  await page.getByLabel('Username').fill('admin');
+  await page.getByLabel('Password').fill(adminPassword());
   const login = page.waitForResponse(
     (response) =>
       response.url().includes('/api/admin/login') && response.request().method() === 'POST'
   );
-  await page.getByRole('button', { name: 'Enter Editor' }).click();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   const response = await login;
   expect(response.ok(), `admin login failed: ${response.status()}`).toBeTruthy();
   await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible({
@@ -55,7 +54,7 @@ test.describe('Connectors UI', () => {
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
 
     await loginAsAdmin(page);
-    await expect(page.getByText('this computer')).toBeVisible();
+    await expect(page.getByText('Saved on the server (this computer)')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Customer logins' })).toBeVisible();
 
     const google = googleCard(page);

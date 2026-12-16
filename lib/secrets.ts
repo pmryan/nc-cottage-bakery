@@ -72,8 +72,8 @@ function readLocalEnvFile(): Record<string, string> {
 }
 
 function canReadNamedSecret(name: string): boolean {
-  if (ALLOWED_SECRET_KEYS.has(name) || name === 'AUTH_URL') return true;
-  return /^OWNER_PASSWORD_[A-Z0-9]{1,24}$/.test(name);
+  if (ALLOWED_SECRET_KEYS.has(name) || name === 'AUTH_URL' || name === 'ADMIN_USERNAME') return true;
+  return false;
 }
 
 export function getSecret(name: string): string | undefined {

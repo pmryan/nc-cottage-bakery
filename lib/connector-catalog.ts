@@ -38,7 +38,7 @@ export const CONNECTORS: ConnectorDefinition[] = [
         key: 'ADMIN_PASSWORD',
         label: 'Bakery password',
         secret: true,
-        help: 'Shared by the owners until each person has their own sign-in.',
+        help: 'Password for the first admin account. It is never shown again after you save it.',
       },
     ],
     requiredKeys: ['AUTH_SECRET', 'ADMIN_PASSWORD'],

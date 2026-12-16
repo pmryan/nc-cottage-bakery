@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { OwnerLogin } from '@/components/OwnerLogin';
 import type { AnalyticsSummary } from '@/lib/analytics';
 import { bakeryName } from '@/lib/site';
 
@@ -54,12 +53,14 @@ export default function AnalyticsPage() {
       <p className="text-sm text-[var(--color-text-muted)]">{bakeryName()}</p>
       <h1 className="section-title mt-1 text-4xl">How the shop is doing</h1>
       <p className="mt-3 text-sm text-[var(--color-text-muted)]">
-        For the owners. Each person can sign in on their own. The shared bakery password keeps working until then.
+        For the bakery admins.
       </p>
       {state.kind === 'loading' ? <p className="mt-8">Loading the report…</p> : null}
       {state.kind === 'error' ? <p className="mt-8 text-red-700">{state.message}</p> : null}
       {state.kind === 'locked' ? (
-        <OwnerLogin onSuccess={() => { loadSummary().then(setState).catch(() => setState({ kind: 'error', message: 'The report could not be loaded.' })); }} />
+        <p className="mt-8 text-sm">
+          <Link href="/admin/login?next=/analytics" className="underline">Admin sign-in</Link>
+        </p>
       ) : null}
       {state.kind === 'ready' ? <Report summary={state.summary} /> : null}
       <section className="mt-12 border-t border-[var(--color-border)] pt-6">

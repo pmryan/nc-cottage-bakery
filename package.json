@@ -8,14 +8,17 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:unit": "tsx --test lib/platform.test.ts",
     "migrate:bakesy": "tsx scripts/extract-bakesy-questions-from-pdfs.ts",
     "setup:secrets": "tsx scripts/setup-secrets.ts",
+    "setup:admin": "tsx scripts/setup-admin.ts",
+    "test:unit": "tsx --test lib/platform.test.ts lib/admin-accounts.test.ts",
     "stop": "bash scripts/stop.sh",
     "verify:ui": "playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
+    "@simplewebauthn/browser": "^14.2.0",
+    "@simplewebauthn/server": "^14.2.1",
     "@vercel/blob": "^2.4.0",
     "date-fns": "^4.3.0",
     "framer-motion": "^12.40.0",

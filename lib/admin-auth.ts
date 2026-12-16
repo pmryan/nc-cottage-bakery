@@ -32,7 +32,7 @@ export function adminSessionToken(who = 'bakery', nowSeconds = Math.floor(Date.n
   const key = signingKey();
   if (!key) return null;
   const payload = Buffer.from(
-    JSON.stringify({ v: 1, exp: nowSeconds + SESSION_TTL_SECONDS, who: who.slice(0, 24) }),
+    JSON.stringify({ v: 1, exp: nowSeconds + SESSION_TTL_SECONDS, who: who.slice(0, 32) }),
     'utf8',
   ).toString('base64url');
   const mac = createHmac('sha256', key).update(payload).digest('base64url');
