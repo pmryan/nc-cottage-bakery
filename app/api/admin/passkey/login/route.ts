@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/types';
 import { ADMIN_COOKIE, adminCookieOptions, adminSessionToken } from '@/lib/admin-auth';
 import { setPasskeyCounter } from '@/lib/admin-accounts';
 import { loadDirectory, saveDirectory, tenantKey } from '@/lib/admin-directory';

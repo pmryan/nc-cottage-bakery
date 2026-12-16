@@ -1,6 +1,6 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
-import type { RegistrationResponseJSON } from '@simplewebauthn/server';
+import type { RegistrationResponseJSON } from '@simplewebauthn/types';
 import { ADMIN_COOKIE, adminCookieOptions, adminCookieOwner, requireAdmin } from '@/lib/admin-auth';
 import { rememberPasskey } from '@/lib/admin-accounts';
 import { loadDirectory, saveDirectory, tenantKey } from '@/lib/admin-directory';
@@ -51,11 +51,11 @@ export async function POST(request: Request) {
 
   const loaded = await loadDirectory(tenantKey());
   if (!loaded) return NextResponse.json({ error: 'Admin accounts could not be loaded.' }, { status: 503 });
-  const credential = verified.registrationInfo.credential;
+  const info = verified.registrationInfo;
   const next = rememberPasskey(loaded.directory, username, {
-    id: credential.id,
-    publicKey: Buffer.from(credential.publicKey).toString('base64url'),
-    counter: credential.counter,
+    id: Buffer.from(info.credentialID).toString('base64url'),
+    publicKey: Buffer.from(info.credentialPublicKey).toString('base64url'),
+    counter: info.counter,
     createdAt: new Date().toISOString(),
   });
   if (!next) return NextResponse.json({ error: 'This account cannot take another passkey.' }, { status: 409 });

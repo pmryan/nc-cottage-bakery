@@ -8,7 +8,7 @@ import {
 import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON,
-} from '@simplewebauthn/server';
+} from '@simplewebauthn/types';
 import { findAccount, findPasskey, MAX_PASSKEYS, type AdminDirectory } from './admin-accounts';
 import { getSecret } from './secrets';
 import { bakeryName } from './site';
@@ -89,10 +89,13 @@ export async function registrationOptions(rpID: string, username: string, direct
   return generateRegistrationOptions({
     rpName: bakeryName().slice(0, 64),
     rpID,
+    userID: account.id,
     userName: username,
-    userID: new TextEncoder().encode(account.id),
     attestationType: 'none',
-    excludeCredentials: account.passkeys.slice(0, MAX_PASSKEYS).map((key) => ({ id: key.id })),
+    excludeCredentials: account.passkeys.slice(0, MAX_PASSKEYS).map((key) => ({
+      id: new Uint8Array(Buffer.from(key.id, 'base64url')),
+      type: 'public-key',
+    })),
     authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
   });
 }
@@ -132,9 +135,9 @@ export async function checkLogin(
     expectedOrigin: expected.origin,
     expectedRPID: expected.rpID,
     requireUserVerification: true,
-    credential: {
-      id: key.id,
-      publicKey: new Uint8Array(Buffer.from(key.publicKey, 'base64url')),
+    authenticator: {
+      credentialID: new Uint8Array(Buffer.from(key.id, 'base64url')),
+      credentialPublicKey: new Uint8Array(Buffer.from(key.publicKey, 'base64url')),
       counter: key.counter,
     },
   });

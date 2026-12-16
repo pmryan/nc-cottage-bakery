@@ -46,7 +46,7 @@ export function AdminAccountsPanel() {
         setError(typeof options.error === 'string' ? options.error : 'A passkey could not be started.');
         return;
       }
-      const attestation = await startRegistration({ optionsJSON: options });
+      const attestation = await startRegistration(options);
       const saved = await fetch('/api/admin/passkey/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

@@ -54,7 +54,7 @@ export default function AdminLoginPage() {
         setError(typeof options.error === 'string' ? options.error : 'A passkey could not be started.');
         return;
       }
-      const assertion = await startAuthentication({ optionsJSON: options });
+      const assertion = await startAuthentication(options);
       const response = await fetch('/api/admin/passkey/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

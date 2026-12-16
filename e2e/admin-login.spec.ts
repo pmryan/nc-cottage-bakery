@@ -53,12 +53,29 @@ test('a passkey registered by an admin can open admin again', async ({ page }) =
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Admins' })).toBeVisible();
 
+  const passkeyUser = 'pkuser';
+  const passkeyPassword = 'passkey-test-only';
+  await page.getByLabel('New username').fill(passkeyUser);
+  await page.getByLabel('New password').fill(passkeyPassword);
+  await page.getByRole('button', { name: 'Add admin' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: passkeyUser })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
+  await page.getByLabel('Username').fill(passkeyUser);
+  await page.getByLabel('Password').fill(passkeyPassword);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText(`Signed in as ${passkeyUser}.`)).toBeVisible();
+
+  const before = await page.getByText(/on this sign-in\./).innerText();
+  const beforeCount = Number(before.match(/(\d+)/)?.[1] || 0);
+  const nextCount = beforeCount + 1;
+  const nextLabel = nextCount === 1 ? '1 passkey on this sign-in.' : `${nextCount} passkeys on this sign-in.`;
   await page.getByRole('button', { name: 'Add a passkey' }).click();
-  await expect(page.getByText('1 passkey on this sign-in.')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(nextLabel, { exact: true })).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Admin sign-in' })).toBeVisible();
   await page.getByRole('button', { name: 'Use a passkey' }).click();
   await expect(page.getByRole('heading', { name: 'Admins' })).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText('Signed in as admin.')).toBeVisible();
+  await expect(page.getByText(`Signed in as ${passkeyUser}.`)).toBeVisible();
 });
