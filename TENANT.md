@@ -56,7 +56,9 @@ Set these in Vercel → Project → Settings → Environment Variables, or in gi
 | `SITE_CONFIG_DIR` | Local build | Folder instead of a git clone |
 | `SITE_BUILD_IN_PROGRESS` | Runtime | `on` holds the shop. `off` shows it. Unset holds Vercel production only |
 | `AUTH_SECRET` | Runtime | Signs customer sessions and owner cookies |
-| `ADMIN_PASSWORD` | Runtime | Shared owner password for `/admin` and `/analytics` |
+| `ADMIN_PASSWORD` | Runtime | Shared owner password for `/admin` and `/analytics`. Stays valid until each owner has their own |
+| `OWNER_PASSWORD_PATRICK` | Runtime | Optional. Patrick's own sign-in. Leave unset to keep the shared password |
+| `OWNER_PASSWORD_GINNY` | Runtime | Optional. Ginny's own sign-in. Leave unset to keep the shared password |
 | `OWNER_EMAILS` | Runtime | Optional comma-separated emails that may open `/analytics` after customer sign-in |
 | `AUTH_URL` | Runtime | Leave unset on Vercel. Do not set it to `http://localhost:3000` on a public host |
 | `EMAIL_SERVER_HOST` | Runtime | `smtp.gmail.com` |
@@ -67,8 +69,9 @@ Set these in Vercel → Project → Settings → Environment Variables, or in gi
 | `SQUARE_ACCESS_TOKEN` | Runtime | Sandbox access token until go-live. Not the application id |
 | `SQUARE_LOCATION_ID` | Runtime | Square location |
 | `SQUARE_ENVIRONMENT` | Runtime | `sandbox` until go-live. Production is blocked on preview deployments |
-| `BLOB_READ_WRITE_TOKEN` | Runtime | Optional. Customer photo uploads fail closed without it |
-| `ANALYTICS_STORE` | Runtime | `file` on a single machine, or `none`. Vercel has no durable store yet |
+| `BLOB_READ_WRITE_TOKEN` | Runtime | Optional. Photo uploads, and the lasting owner report when this token already exists |
+| `POSTGRES_URL` | Runtime | Optional. Lasting owner report when photo storage is not configured. This repo does not create a database |
+| `ANALYTICS_STORE` | Runtime | `none` skips the local file. Photo storage and Postgres are checked first |
 | `NEXT_PUBLIC_DELIVERY_FEE` | Build | Optional override of `site.json` `deliveryFee` |
 | `NEXT_PUBLIC_TAX_RATE` | Build | Optional override. Decimal, maximum 0.25 |
 | `SECRETS_FILE` | Local tests | Redirects connector writes away from `.env.local` |
@@ -87,9 +90,9 @@ That copies `site.json` and `menu-config.ts` onto the working tree for the build
 
 ## Analytics
 
-`/analytics` is the owner report. The owners share one password. A signed-in customer email listed in `OWNER_EMAILS` can also open it. The page does not name that variable.
+`/analytics` is the owner report. Patrick and Ginny can each have a sign-in (`OWNER_PASSWORD_PATRICK`, `OWNER_PASSWORD_GINNY`). Until those are set, `ADMIN_PASSWORD` still opens the report, so a review build is not locked out. A signed-in customer email listed in `OWNER_EMAILS` can also open it. The owner page does not name these variables.
 
-On a normal computer, counts are saved in `.data/analytics.jsonl`. On Vercel, counts are saved only for that running copy and reset when the copy stops. They are not a full history of the public site. A lasting record needs Vercel Postgres and the `POSTGRES_URL` variable. This repo does not invent those numbers when the store is missing.
+Counts are saved with the bakery photo storage when `BLOB_READ_WRITE_TOKEN` is already configured. If that is missing and `POSTGRES_URL` is set, counts go to Postgres. This repo does not create either store and does not change Vercel project settings. Without both, a normal computer keeps `.data/analytics.jsonl`, and Vercel keeps counts only until that copy stops. Practice orders are not revenue. A practice order still shows an average, and it explains notice and repeat customers instead of calling them unavailable.
 
 Practice checkouts (`DEV-` order ids) are counted separately and are not revenue. No card is charged in that mode.
 

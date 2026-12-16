@@ -7,5 +7,5 @@ export const runtime = 'nodejs';
 export async function GET() {
   const denied = await requireOwner();
   if (denied) return denied;
-  return NextResponse.json(buildSummary());
+  return NextResponse.json(await buildSummary());
 }

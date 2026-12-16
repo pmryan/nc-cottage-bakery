@@ -90,7 +90,7 @@ export function ConnectorsPanel() {
         return;
       }
       setDrafts((prev) => ({ ...prev, [connector.id]: {} }));
-      toast.success(`Saved ${connector.name} to .env.local`);
+      toast.success(`Saved ${connector.name}`);
       await load();
     } catch {
       toast.error('Save failed');
@@ -118,7 +118,7 @@ export function ConnectorsPanel() {
         return;
       }
       setDrafts((prev) => ({ ...prev, [connector.id]: {} }));
-      toast.success(`Removed ${connector.name} from .env.local`);
+      toast.success(`Removed ${connector.name}`);
       await load();
     } catch {
       toast.error('Remove failed');
@@ -147,11 +147,10 @@ export function ConnectorsPanel() {
     <section className="bg-white rounded-3xl border border-[#D4C5B0] p-6 mb-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Connectors &amp; tokens</h2>
+          <h2 className="text-lg font-semibold tracking-tight">Connections</h2>
           <p className="text-sm text-[#5C4636] mt-1 max-w-2xl">
-            Secrets stay on the server in <code className="text-xs">{data.store}</code>. This
-            screen never shows secret values. Customer login buttons appear only for providers that
-            are fully configured.
+            Saved on the server ({data.store}). This screen never shows secret values. Customer
+            sign-in buttons appear only after a connection is complete.
           </p>
         </div>
         <button
@@ -166,8 +165,7 @@ export function ConnectorsPanel() {
         <div className="mt-6 space-y-8">
           {!data.writable && (
             <p className="text-sm bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-3">
-              This environment is read-only. Add tokens in the Vercel dashboard under Settings →
-              Environment Variables, then redeploy.
+              This copy of the site cannot save changes. Add them where the site is hosted, then publish again.
             </p>
           )}
 
@@ -200,8 +198,8 @@ export function ConnectorsPanel() {
 
                     {connector.callbackUrl && (
                       <div className="mt-3">
-                        <div className="text-[11px] uppercase tracking-wide text-[#6B5F52]">
-                          OAuth callback URL
+                        <div className="text-xs text-[#6B5F52]">
+                          Paste this address into the provider
                         </div>
                         <div className="mt-1 flex items-center gap-2">
                           <code className="text-[11px] break-all text-[#3F2A1E] flex-1">
@@ -293,7 +291,7 @@ export function ConnectorsPanel() {
                           disabled={saving === connector.id}
                           className="w-full h-10 rounded-xl bg-[#5C6B57] text-white text-sm font-medium disabled:opacity-60"
                         >
-                          {saving === connector.id ? 'Saving...' : 'Save to .env.local'}
+                          {saving === connector.id ? 'Saving...' : 'Save'}
                         </button>
                         {connector.fields.some((field) => field.configured) && (
                           <button

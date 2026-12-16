@@ -12,7 +12,7 @@ async function shot(page: Page, name: string) {
 test('customer can configure, change quantity, and send a practice order', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Your NC Cottage Bakery' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sprinkled Forest Bakery' })).toBeVisible();
   await shot(page, 'home-desktop');
   await expect(page.getByText('DEBUG:')).toHaveCount(0);
   await expect(page.locator('#debug-panel')).toHaveCount(0);
@@ -23,17 +23,17 @@ test('customer can configure, change quantity, and send a practice order', async
   const dialog = page.locator('.modal');
   await expect(dialog.getByText('Price', { exact: true })).toBeVisible();
   await shot(page, 'configurator-desktop');
-  await dialog.locator('select').first().selectOption('chocolate-chip');
-  await dialog.getByRole('radio', { name: 'Milk chocolate' }).check();
   await dialog.getByRole('button', { name: /Add to Cart/ }).click();
 
   await expect(page.getByRole('button', { name: /Cart \(1\)/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /Cart \(1\)/ }).first().click();
-  await page.getByRole('button', { name: /Increase Dozen/ }).click();
+  await page.getByRole('button', { name: /Increase Dozen Chocolate Covered Oreos/ }).click();
   await shot(page, 'cart-desktop');
   await page.getByRole('button', { name: 'Checkout' }).click();
 
   await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
+  await expect(page.getByText(/added to cart/)).toBeVisible();
+  await expect(page.getByText('Needed by (optional)')).toBeVisible();
   await page.getByLabel('Full name').fill('Test Reviewer');
   await page.getByLabel('Phone').fill('9195550100');
   await page.getByLabel('Email').fill('reviewer@example.test');
@@ -63,17 +63,20 @@ test('mobile shop, cart, and checkout stay usable', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#debug-panel')).toHaveCount(0);
   await shot(page, 'home-mobile');
-  await page.getByRole('button', { name: 'Customize' }).first().click();
+  await page.getByRole('article').filter({ hasText: 'Wedding Cakes' }).getByRole('button', { name: 'Customize' }).click();
   const dialog = page.locator('.modal');
-  await dialog.locator('select').first().selectOption('chocolate-chip');
-  await dialog.getByRole('radio', { name: 'Milk chocolate' }).check();
+  await expect(dialog.getByText('Priced for this cake.')).toBeVisible();
   await shot(page, 'configurator-mobile');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('article').filter({ hasText: 'Dozen Chocolate Covered Oreos' }).getByRole('button', { name: 'Customize' }).click();
   await dialog.getByRole('button', { name: /Add to Cart/ }).click();
   await page.getByRole('button', { name: /Cart \(1\)/ }).first().click();
   await expect(page.getByRole('button', { name: 'Checkout' })).toBeVisible();
   await shot(page, 'cart-mobile');
   await page.getByRole('button', { name: 'Checkout' }).click();
   await expect(page.getByRole('heading', { name: 'Checkout' })).toBeVisible();
+  await expect(page.getByText(/added to cart/)).toBeVisible();
+  await expect(page.getByRole('banner').getByText('Sprinkled Forest Bakery')).toBeVisible();
   await shot(page, 'checkout-mobile');
 });
 
@@ -84,7 +87,7 @@ test('unknown paths 404 and /menu is the shop', async ({ page }) => {
 
   const menu = await page.goto('/menu');
   expect(menu?.status()).toBeLessThan(400);
-  await expect(page.getByRole('heading', { name: 'Your NC Cottage Bakery' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sprinkled Forest Bakery' })).toBeVisible();
 });
 
 test('owner report stays private and does not show sample numbers as real', async ({ page }) => {
@@ -93,7 +96,10 @@ test('owner report stays private and does not show sample numbers as real', asyn
   await shot(page, 'login-desktop');
   await page.goto('/analytics');
   await expect(page.getByRole('heading', { name: 'How the shop is doing' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open the report' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in as Patrick' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in as Ginny' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enter Editor' })).toBeVisible();
+  await expect(page.getByText('OWNER_PASSWORD')).toHaveCount(0);
   await expect(page.getByText('$64.00')).toHaveCount(0);
   await shot(page, 'analytics-locked-desktop');
   const file = path.join(process.cwd(), '.data', 'e2e-secrets.env');
@@ -101,14 +107,18 @@ test('owner report stays private and does not show sample numbers as real', asyn
   const password = text.split('\n').find((line) => line.startsWith('ADMIN_PASSWORD='))?.slice('ADMIN_PASSWORD='.length).trim();
   expect(password).toBeTruthy();
   await page.getByPlaceholder('Enter password').fill(password!);
-  await page.getByRole('button', { name: 'Open the report' }).click();
+  await page.getByRole('button', { name: 'Enter Editor' }).click();
   await expect(page.getByText('Practice orders', { exact: true })).toBeVisible();
+  await expect(page.getByText('Unavailable')).toHaveCount(0);
   await expect(page.getByText('Sample numbers. Not this bakery.')).toHaveCount(0);
   await shot(page, 'analytics-desktop');
   await page.getByRole('button', { name: 'Show a sample layout' }).click();
   await expect(page.getByText('Sample numbers. Not this bakery.')).toBeVisible();
   await shot(page, 'analytics-sample-desktop');
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Connectors & tokens' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible();
+  await expect(page.getByText('AUTH_SECRET')).toHaveCount(0);
+  await expect(page.getByText('AUTH_URL')).toHaveCount(0);
+  await expect(page.getByText('ADMIN_PASSWORD')).toHaveCount(0);
   await shot(page, 'admin-desktop');
 });

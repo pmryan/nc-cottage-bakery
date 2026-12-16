@@ -210,12 +210,15 @@ export function ConfiguratorModal({
           id: existingCartItem.id,
           addedAt: existingCartItem.addedAt,
         });
-        toast.success('Cart updated');
       } else {
         addToCart(configured);
-        toast.success(`${quantity} × ${item.name} added to cart`);
       }
 
+      try {
+        sessionStorage.setItem('bakery-just-added', `${quantity} × ${item.name}`);
+      } catch {
+        // the checkout page still works without the note
+      }
       fetch('/api/analytics/event', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

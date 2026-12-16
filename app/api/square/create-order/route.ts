@@ -126,7 +126,7 @@ export async function POST(request: NextRequest) {
     }
     if (!client || !locationId) {
       const orderId = `DEV-${Date.now()}`;
-      recordOrder(orderId, true, verifiedCartItems, customer);
+      await recordOrder(orderId, true, verifiedCartItems, customer);
       return NextResponse.json({
         success: true,
         devMode: true,
@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
     });
 
     const orderId = order?.id || '';
-    recordOrder(orderId, false, verifiedCartItems, customer);
+    await recordOrder(orderId, false, verifiedCartItems, customer);
     return NextResponse.json({
       success: true,
       devMode: false,
@@ -250,7 +250,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
-function recordOrder(
+async function recordOrder(
   orderId: string,
   devMode: boolean,
   items: ConfiguredItem[],
@@ -269,7 +269,7 @@ function recordOrder(
   }
   const delivery = customer.pickupOrDelivery === 'delivery' ? deliveryFeeDollars() : 0;
   const estimate = estimateOrder(subtotal, customer.pickupOrDelivery === 'delivery' ? 'delivery' : 'pickup');
-  appendEvent({
+  await appendEvent({
     v: 1,
     type: 'order_placed',
     at: new Date().toISOString(),

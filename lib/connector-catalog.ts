@@ -24,29 +24,21 @@ export interface ConnectorDefinition {
 export const CONNECTORS: ConnectorDefinition[] = [
   {
     id: 'app',
-    name: 'App secrets',
+    name: 'Bakery sign-in',
     group: 'app',
-    description:
-      'Required for signed-in sessions and the menu editor. Generate strong random values; never reuse them across environments.',
+    description: 'Keeps owner and customer sign-in working. These values stay on the server.',
     fields: [
       {
         key: 'AUTH_SECRET',
-        label: 'Auth.js secret',
+        label: 'Sign-in key',
         secret: true,
-        help: 'openssl rand -base64 32',
+        help: 'A long random value. It is never shown again after you save it.',
       },
       {
         key: 'ADMIN_PASSWORD',
-        label: 'Admin editor password',
+        label: 'Bakery password',
         secret: true,
-        help: 'Used at /admin. Stored only in env, never in the browser bundle.',
-      },
-      {
-        key: 'AUTH_URL',
-        label: 'Auth URL',
-        secret: false,
-        placeholder: 'http://localhost:3000',
-        help: 'Leave blank on Vercel. A localhost value must not be copied to a public site.',
+        help: 'Shared by the owners until each person has their own sign-in.',
       },
     ],
     requiredKeys: ['AUTH_SECRET', 'ADMIN_PASSWORD'],
@@ -55,7 +47,7 @@ export const CONNECTORS: ConnectorDefinition[] = [
     id: 'google',
     name: 'Google',
     group: 'auth',
-    description: 'Sign in with Google. Create an OAuth client in Google Cloud Console.',
+    description: 'Let customers sign in with Google.',
     docsUrl: 'https://console.cloud.google.com/apis/credentials',
     fields: [
       { key: 'GOOGLE_CLIENT_ID', label: 'Client ID', secret: false, placeholder: '....apps.googleusercontent.com' },
@@ -69,7 +61,7 @@ export const CONNECTORS: ConnectorDefinition[] = [
     id: 'apple',
     name: 'Apple',
     group: 'auth',
-    description: 'Sign in with Apple. The client secret is a JWT you generate from your Apple key.',
+    description: 'Let customers sign in with Apple.',
     docsUrl: 'https://developer.apple.com/account/resources/identifiers/list/serviceId',
     fields: [
       { key: 'APPLE_CLIENT_ID', label: 'Service ID', secret: false },
@@ -126,7 +118,7 @@ export const CONNECTORS: ConnectorDefinition[] = [
     name: 'Email (Gmail SMTP)',
     group: 'email',
     description:
-      'Sends passwordless sign-in links through the bakery Gmail account. Create a Google App Password (Google Account → Security → 2-Step Verification → App passwords). Do not use your normal Gmail password.',
+      'Sends sign-in email from the bakery Gmail account. Use a Google app password, not the everyday Gmail password.',
     docsUrl: 'https://myaccount.google.com/apppasswords',
     fields: [
       {
@@ -149,14 +141,14 @@ export const CONNECTORS: ConnectorDefinition[] = [
       },
       {
         key: 'EMAIL_SERVER_HOST',
-        label: 'SMTP host',
+        label: 'Mail server',
         secret: false,
         placeholder: 'smtp.gmail.com',
-        help: 'Leave as smtp.gmail.com unless Google tells you otherwise.',
+        help: 'Leave this as Google mail unless Google tells you otherwise.',
       },
       {
         key: 'EMAIL_SERVER_PORT',
-        label: 'SMTP port',
+        label: 'Mail port',
         secret: false,
         placeholder: '587',
       },
@@ -167,14 +159,14 @@ export const CONNECTORS: ConnectorDefinition[] = [
     id: 'square',
     name: 'Square',
     group: 'payments',
-    description: 'Creates draft orders in Square. Use sandbox tokens until you go live.',
+    description: 'Sends order requests to Square. Use the sandbox token while you are testing.',
     docsUrl: 'https://developer.squareup.com/apps',
     fields: [
       {
         key: 'SQUARE_ACCESS_TOKEN',
         label: 'Access token',
         secret: true,
-        help: 'Sandbox tokens start with sandbox-sq0atb-. Do not paste the Application ID.',
+        help: 'Use the sandbox access token while testing. Do not paste the application id.',
       },
       { key: 'SQUARE_LOCATION_ID', label: 'Location ID', secret: false },
       {
@@ -189,20 +181,21 @@ export const CONNECTORS: ConnectorDefinition[] = [
   },
   {
     id: 'blob',
-    name: 'Image uploads (Vercel Blob)',
+    name: 'Photo storage',
     group: 'storage',
-    description: 'Stores customer inspiration photos. Add a Blob store on Vercel, then paste the write token.',
+    description: 'Stores customer photos and keeps the owner report when storage is connected.',
     docsUrl: 'https://vercel.com/docs/storage/vercel-blob',
     fields: [
-      { key: 'BLOB_READ_WRITE_TOKEN', label: 'Blob read/write token', secret: true },
+      { key: 'BLOB_READ_WRITE_TOKEN', label: 'Storage token', secret: true },
     ],
     requiredKeys: ['BLOB_READ_WRITE_TOKEN'],
   },
 ];
 
-export const ALLOWED_SECRET_KEYS = new Set(
-  CONNECTORS.flatMap((connector) => connector.fields.map((field) => field.key))
-);
+export const ALLOWED_SECRET_KEYS = new Set([
+  ...CONNECTORS.flatMap((connector) => connector.fields.map((field) => field.key)),
+  'AUTH_URL',
+]);
 
 export function getConnector(id: string): ConnectorDefinition | undefined {
   return CONNECTORS.find((connector) => connector.id === id);

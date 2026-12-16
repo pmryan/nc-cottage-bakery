@@ -1,6 +1,14 @@
 import { createHmac } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  appendBlobEvent,
+  appendPostgresEvent,
+  blobConfigured,
+  postgresConfigured,
+  readBlobEvents,
+  readPostgresEvents,
+} from './analytics-durable';
 import { getSecret } from './secrets';
 import { storagePrefix } from './site';
 
@@ -28,7 +36,7 @@ export type AnalyticsEvent = {
 };
 
 export type AnalyticsSummary = {
-  source: 'file' | 'instance' | 'none';
+  source: 'file' | 'instance' | 'blob' | 'postgres' | 'none';
   tenant: string;
   note: string;
   visits: number | null;
@@ -41,13 +49,18 @@ export type AnalyticsSummary = {
   weekRevenueCents: number | null;
   monthRevenueCents: number | null;
   averageCents: number | null;
+  averageDetail: string | null;
   pendingOrders: number | null;
   topItems: { name: string; count: number }[] | null;
   noticeDays: number | null;
+  noticeDetail: string | null;
   repeatCustomers: number | null;
+  repeatDetail: string | null;
 };
 
-export function analyticsBackend(): 'file' | 'instance' | 'none' {
+export function analyticsBackend(): 'blob' | 'postgres' | 'file' | 'instance' | 'none' {
+  if (blobConfigured()) return 'blob';
+  if (postgresConfigured()) return 'postgres';
   const flag = process.env.ANALYTICS_STORE?.trim().toLowerCase();
   if (flag === 'none' || flag === 'off' || flag === '0') return 'none';
   if (process.env.VERCEL) return 'instance';
@@ -93,8 +106,22 @@ export function sanitizeClientEvent(body: unknown, tenant: string): AnalyticsEve
   };
 }
 
-export function appendEvent(event: AnalyticsEvent): boolean {
-  const file = storePath();
+export async function appendEvent(event: AnalyticsEvent): Promise<boolean> {
+  const line = JSON.stringify(event);
+  if (line.length > MAX_LINE) return false;
+  if (blobConfigured()) {
+    const saved = await appendBlobEvent(event.tenant, line);
+    if (saved) return true;
+  }
+  if (postgresConfigured()) {
+    const saved = await appendPostgresEvent(event.tenant, line);
+    if (saved) return true;
+  }
+  return appendLocalEvent(event);
+}
+
+function appendLocalEvent(event: AnalyticsEvent): boolean {
+  const file = storePath() || (process.env.VERCEL ? path.join('/tmp', 'bakery-analytics.jsonl') : FILE_PATH);
   if (!file) return false;
   const line = JSON.stringify(event);
   if (line.length > MAX_LINE) return false;
@@ -204,20 +231,46 @@ function noticeDays(events: AnalyticsEvent[]): number | null {
   return Math.round(total / count);
 }
 
-function repeatCustomers(events: AnalyticsEvent[]): number | null {
-  const counts = new Map<string, number>();
-  let hashed = 0;
+function orderTotals(events: AnalyticsEvent[], devMode: boolean): number[] {
+  const totals: number[] = [];
   const limit = Math.min(events.length, MAX_LINES);
   for (let i = 0; i < limit; i++) {
     const event = events[i];
-    if (event.type !== 'order_placed' || event.devMode || !event.emailHash) continue;
+    if (event.type !== 'order_placed' || Boolean(event.devMode) !== devMode) continue;
+    if (typeof event.totalCents !== 'number' || event.totalCents < 0) continue;
+    totals.push(Math.round(event.totalCents));
+    if (totals.length >= MAX_LINES) break;
+  }
+  return totals;
+}
+
+function averageOf(totals: number[]): number | null {
+  if (totals.length === 0) return null;
+  let sum = 0;
+  for (let i = 0; i < totals.length; i++) sum += totals[i];
+  return Math.round(sum / totals.length);
+}
+
+function repeatCustomers(events: AnalyticsEvent[]): { count: number | null; detail: string | null } {
+  let orders = 0;
+  let hashed = 0;
+  const counts = new Map<string, number>();
+  const limit = Math.min(events.length, MAX_LINES);
+  for (let i = 0; i < limit; i++) {
+    const event = events[i];
+    if (event.type !== 'order_placed') continue;
+    orders += 1;
+    if (!event.emailHash) continue;
     hashed += 1;
     counts.set(event.emailHash, (counts.get(event.emailHash) || 0) + 1);
   }
-  if (hashed === 0) return null;
+  if (orders === 0) return { count: null, detail: 'No orders yet.' };
+  if (hashed === 0) {
+    return { count: null, detail: 'These orders do not have an email saved, so repeat customers cannot be counted.' };
+  }
   let repeats = 0;
   for (const count of counts.values()) if (count >= 2) repeats += 1;
-  return repeats;
+  return { count: repeats, detail: null };
 }
 
 export function summarize(events: AnalyticsEvent[], now = new Date()): Omit<AnalyticsSummary, 'source' | 'tenant' | 'note'> {
@@ -230,7 +283,17 @@ export function summarize(events: AnalyticsEvent[], now = new Date()): Omit<Anal
   }
   const realOrders = orders - devOrders;
   const revenueCents = revenueIn(events, () => true);
-  const averageCents = realOrders > 0 ? Math.round(revenueCents / realOrders) : null;
+  const paidAverage = averageOf(orderTotals(events, false));
+  const practiceAverage = averageOf(orderTotals(events, true));
+  const repeats = repeatCustomers(events);
+  const notice = noticeDays(events);
+  const averageCents = paidAverage ?? practiceAverage;
+  const averageDetail = paidAverage !== null
+    ? null
+    : practiceAverage !== null
+      ? 'From practice orders only. No paid orders yet.'
+      : 'No orders yet.';
+  const noticeDetail = notice !== null ? null : orders === 0 ? 'No orders yet.' : 'No needed-by date was given on these orders.';
   return {
     visits: countType(events, 'page_view'),
     itemViews: countType(events, 'item_view'),
@@ -242,10 +305,13 @@ export function summarize(events: AnalyticsEvent[], now = new Date()): Omit<Anal
     weekRevenueCents: revenueIn(events, (event) => inWindow(event.at, nowMs, 7 * 86_400_000)),
     monthRevenueCents: revenueIn(events, (event) => sameMonth(event.at, now)),
     averageCents,
+    averageDetail,
     pendingOrders: orders,
     topItems: topItems(events),
-    noticeDays: noticeDays(events),
-    repeatCustomers: repeatCustomers(events),
+    noticeDays: notice,
+    noticeDetail,
+    repeatCustomers: repeats.count,
+    repeatDetail: repeats.detail,
   };
 }
 
@@ -260,15 +326,30 @@ const EMPTY_NUMBERS: Omit<AnalyticsSummary, 'source' | 'tenant' | 'note'> = {
   weekRevenueCents: null,
   monthRevenueCents: null,
   averageCents: null,
+  averageDetail: null,
   pendingOrders: null,
   topItems: null,
   noticeDays: null,
+  noticeDetail: null,
   repeatCustomers: null,
+  repeatDetail: null,
 };
 
-export function buildSummary(now = new Date()): AnalyticsSummary {
+export async function buildSummary(now = new Date()): Promise<AnalyticsSummary> {
   const tenant = storagePrefix();
   const backend = analyticsBackend();
+  if (backend === 'blob' || backend === 'postgres') {
+    const events = backend === 'blob' ? await readBlobEvents(tenant) : await readPostgresEvents(tenant);
+    const stats = summarize(events || []);
+    const quiet = (stats.visits || 0) + (stats.orders || 0) + (stats.devOrders || 0) === 0;
+    const kept = backend === 'blob'
+      ? 'Counts are saved with the bakery and stay when this copy restarts.'
+      : 'Counts are saved in the bakery database and stay when this copy restarts.';
+    const note = quiet
+      ? `Nothing has been recorded yet. The zeros below are empty counts, not a sample. ${kept} Practice orders are not revenue.`
+      : `${kept} Practice orders are not revenue.`;
+    return { source: backend, tenant, note, ...stats };
+  }
   if (backend === 'none') {
     return {
       source: 'none',

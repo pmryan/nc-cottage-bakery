@@ -11,6 +11,7 @@ import { estimateOrder } from '@/lib/order-estimate';
 import { profile } from '@/lib/site';
 import { ConfiguredItem } from '@/lib/types';
 import { SiteFooter, SiteHeader, useCartCount } from '@/components/SiteChrome';
+import { toast } from 'sonner';
 import { TrackEvent } from '@/components/TrackEvent';
 
 type FormState = {
@@ -41,9 +42,20 @@ export default function CheckoutPage() {
   const [form, setForm] = useState<FormState>(EMPTY);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [justAdded, setJustAdded] = useState('');
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
+      toast.dismiss();
+      try {
+        const note = sessionStorage.getItem('bakery-just-added') || '';
+        if (note) {
+          setJustAdded(note);
+          sessionStorage.removeItem('bakery-just-added');
+        }
+      } catch {
+        // no note
+      }
       setItems(loadCart().items);
       const saved = loadCustomerInfo();
       setForm((current) => ({
@@ -119,6 +131,9 @@ export default function CheckoutPage() {
         <p className="mt-3 text-[var(--color-text-muted)]">
           This sends an order request to {profile.name}. A payment link follows. This page does not charge a card.
         </p>
+        {justAdded ? (
+          <p className="mt-4 text-sm text-[var(--color-primary)]">{justAdded} added to cart.</p>
+        ) : null}
         {items.length === 0 ? (
           <div className="mt-8">
             <p>Your cart is empty.</p>

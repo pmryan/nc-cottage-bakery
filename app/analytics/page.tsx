@@ -1,7 +1,8 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { OwnerLogin } from '@/components/OwnerLogin';
 import type { AnalyticsSummary } from '@/lib/analytics';
 import { bakeryName } from '@/lib/site';
 
@@ -25,16 +26,17 @@ const SAMPLE: AnalyticsSummary = {
   weekRevenueCents: 6400,
   monthRevenueCents: 12800,
   averageCents: 6400,
+  averageDetail: null,
   pendingOrders: 2,
   topItems: [{ name: 'Sample cake', count: 2 }],
   noticeDays: 6,
+  noticeDetail: null,
   repeatCustomers: 1,
+  repeatDetail: null,
 };
 
 export default function AnalyticsPage() {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
   const [showSample, setShowSample] = useState(false);
 
   useEffect(() => {
@@ -47,48 +49,17 @@ export default function AnalyticsPage() {
     };
   }, []);
 
-  async function onLogin(event: FormEvent) {
-    event.preventDefault();
-    setLoginError('');
-    const response = await fetch('/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    });
-    if (!response.ok) {
-      setLoginError('That password did not work.');
-      return;
-    }
-    setPassword('');
-    setState(await loadSummary());
-  }
-
   return (
     <main className="mx-auto min-h-screen max-w-3xl px-4 py-10 sm:px-6">
       <p className="text-sm text-[var(--color-text-muted)]">{bakeryName()}</p>
       <h1 className="section-title mt-1 text-4xl">How the shop is doing</h1>
       <p className="mt-3 text-sm text-[var(--color-text-muted)]">
-        For the owners. Everyone who runs the bakery shares one password.
+        For the owners. Each person can sign in on their own. The shared bakery password keeps working until then.
       </p>
       {state.kind === 'loading' ? <p className="mt-8">Loading the report…</p> : null}
       {state.kind === 'error' ? <p className="mt-8 text-red-700">{state.message}</p> : null}
       {state.kind === 'locked' ? (
-        <form onSubmit={onLogin} className="mt-8 max-w-sm">
-          <label className="block text-sm">
-            Password
-            <input
-              type="password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-1 w-full rounded-xl px-4 py-3"
-              placeholder="Enter password"
-            />
-          </label>
-          <button type="submit" className="btn-primary mt-4 min-h-12 rounded-full px-5">
-            Open the report
-          </button>
-          {loginError ? <p className="mt-3 text-sm text-red-700">{loginError}</p> : null}
-        </form>
+        <OwnerLogin onSuccess={() => { loadSummary().then(setState).catch(() => setState({ kind: 'error', message: 'The report could not be loaded.' })); }} />
       ) : null}
       {state.kind === 'ready' ? <Report summary={state.summary} /> : null}
       <section className="mt-12 border-t border-[var(--color-border)] pt-6">
@@ -116,7 +87,8 @@ async function loadSummary(): Promise<LoadState> {
     if (response.status === 401) return { kind: 'locked' };
     if (!response.ok) return { kind: 'error', message: 'The report could not be loaded.' };
     const summary = (await response.json()) as AnalyticsSummary;
-    if (!summary || (summary.source !== 'file' && summary.source !== 'instance' && summary.source !== 'none')) {
+    const sources = ['file', 'instance', 'blob', 'postgres', 'none'];
+    if (!summary || !sources.includes(summary.source)) {
       return { kind: 'error', message: 'The report came back in an unexpected shape.' };
     }
     return { kind: 'ready', summary };
@@ -160,9 +132,19 @@ function Report({ summary }: { summary: AnalyticsSummary }) {
           <Stat label="Revenue" value={money(summary.revenueCents)} />
           <Stat label="Last 7 days" value={money(summary.weekRevenueCents)} />
           <Stat label="This month" value={money(summary.monthRevenueCents)} />
-          <Stat label="Average order" value={money(summary.averageCents)} />
-          <Stat label="Typical notice" value={summary.noticeDays === null ? 'Unavailable' : `${summary.noticeDays} days`} />
-          <Stat label="Repeat customers" value={count(summary.repeatCustomers)} />
+          <Stat
+            label="Average order"
+            value={summary.averageCents === null ? summary.averageDetail || 'No orders yet' : money(summary.averageCents)}
+            detail={summary.averageCents === null ? null : summary.averageDetail}
+          />
+          <Stat
+            label="Typical notice"
+            value={summary.noticeDays === null ? summary.noticeDetail || 'No orders yet' : `${summary.noticeDays} days`}
+          />
+          <Stat
+            label="Repeat customers"
+            value={summary.repeatCustomers === null ? summary.repeatDetail || 'No orders yet' : String(summary.repeatCustomers)}
+          />
         </dl>
       </section>
       <section>
@@ -184,11 +166,12 @@ function Report({ summary }: { summary: AnalyticsSummary }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, detail }: { label: string; value: string; detail?: string | null }) {
   return (
     <div>
       <dt className="text-[var(--color-text-muted)]">{label}</dt>
       <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+      {detail ? <p className="text-xs text-[var(--color-text-muted)]">{detail}</p> : null}
     </div>
   );
 }

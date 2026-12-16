@@ -34,13 +34,13 @@ async function loginAsAdmin(page: Page) {
   await page.getByRole('button', { name: 'Enter Editor' }).click();
   const response = await login;
   expect(response.ok(), `admin login failed: ${response.status()}`).toBeTruthy();
-  await expect(page.getByRole('heading', { name: 'Connectors & tokens' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible({
     timeout: 15_000,
   });
 }
 
 function googleCard(page: Page) {
-  return page.locator('article').filter({ hasText: 'Sign in with Google' });
+  return page.locator('article').filter({ hasText: 'sign in with Google' });
 }
 
 test.describe('Connectors UI', () => {
@@ -55,7 +55,7 @@ test.describe('Connectors UI', () => {
     await expect(page.getByRole('button', { name: 'Continue with Google' })).toHaveCount(0);
 
     await loginAsAdmin(page);
-    await expect(page.getByText('.env.local (gitignored)')).toBeVisible();
+    await expect(page.getByText('this computer')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Customer logins' })).toBeVisible();
 
     const google = googleCard(page);
@@ -64,7 +64,7 @@ test.describe('Connectors UI', () => {
 
     await google.getByLabel('Client ID').fill('test-id.apps.googleusercontent.com');
     await google.getByLabel('Client secret').fill('test-secret-value-not-real');
-    await google.getByRole('button', { name: 'Save to .env.local' }).click();
+    await google.getByRole('button', { name: 'Save' }).click();
     await expect(google.getByText('Configured')).toBeVisible({ timeout: 10_000 });
     await expect(google.getByRole('button', { name: 'Remove saved values' })).toBeVisible();
 
@@ -73,7 +73,7 @@ test.describe('Connectors UI', () => {
     await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
 
     await page.goto('/admin');
-    await expect(page.getByRole('heading', { name: 'Connectors & tokens' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connections' })).toBeVisible();
     await googleCard(page).getByRole('button', { name: 'Remove saved values' }).click();
     await expect(googleCard(page).getByText('Missing')).toBeVisible({ timeout: 10_000 });
 
@@ -87,6 +87,6 @@ test.describe('Connectors UI', () => {
     await loginAsAdmin(page);
     const google = googleCard(page);
     await expect(google).toBeVisible();
-    await expect(google.getByRole('button', { name: 'Save to .env.local' })).toBeVisible();
+    await expect(google.getByRole('button', { name: 'Save' })).toBeVisible();
   });
 });

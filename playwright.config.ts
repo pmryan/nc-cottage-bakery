@@ -3,6 +3,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
+  globalTeardown: './e2e/global-teardown.ts',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
@@ -21,6 +22,7 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       SITE_BUILD_IN_PROGRESS: 'off',
+      SITE_CONFIG_DIR: 'tenants/sprinkled-forest',
       SECRETS_FILE: '.data/e2e-secrets.env',
     },
   },

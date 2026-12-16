@@ -20,6 +20,6 @@ export async function POST(request: Request) {
   }
   const event = sanitizeClientEvent(body, storagePrefix());
   if (!event) return NextResponse.json({ error: 'Invalid event' }, { status: 400 });
-  const stored = appendEvent(event);
+  const stored = await appendEvent(event);
   return NextResponse.json({ ok: true, stored, source: analyticsBackend() });
 }

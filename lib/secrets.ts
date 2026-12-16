@@ -71,8 +71,13 @@ function readLocalEnvFile(): Record<string, string> {
   }
 }
 
+function canReadNamedSecret(name: string): boolean {
+  if (ALLOWED_SECRET_KEYS.has(name) || name === 'AUTH_URL') return true;
+  return /^OWNER_PASSWORD_[A-Z0-9]{1,24}$/.test(name);
+}
+
 export function getSecret(name: string): string | undefined {
-  if (canReadLocalEnvFile() && ALLOWED_SECRET_KEYS.has(name)) {
+  if (canReadLocalEnvFile() && canReadNamedSecret(name)) {
     const overlay = readLocalEnvFile();
     if (isUsableSecret(overlay[name])) return overlay[name].trim();
   }

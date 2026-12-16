@@ -5,20 +5,22 @@
 import { menuStorageKey, profile } from '@/lib/site';
 import { MenuConfig, MenuItem, Question } from '@/lib/types';
 
-const addOns: Question = {
-  id: 'addOns',
-  label: 'Add-ons',
-  type: 'multi',
-  options: [
-    { value: 'drizzle', label: 'Drizzle' },
-    { value: 'sprinkles', label: 'Sprinkles' },
-    { value: 'character-theme', label: 'Character or theme details', priceDelta: 8 },
-    { value: 'metallic-accents', label: 'Metallic gold or silver accents', priceDelta: 6 },
-    { value: 'glitter-shimmer', label: 'Edible glitter', priceDelta: 5 },
-    { value: 'ribbon', label: 'Ribbon', priceDelta: 6 },
-  ],
-  helpText: 'Add-ons are priced per dozen.',
-};
+function addOnQuestion(helpText: string): Question {
+  return {
+    id: 'addOns',
+    label: 'Add-ons',
+    type: 'multi',
+    helpText,
+    options: [
+      { value: 'drizzle', label: 'Drizzle' },
+      { value: 'sprinkles', label: 'Sprinkles' },
+      { value: 'character-theme', label: 'Character or theme details', priceDelta: 8 },
+      { value: 'metallic-accents', label: 'Metallic gold or silver accents', priceDelta: 6 },
+      { value: 'glitter-shimmer', label: 'Edible glitter', priceDelta: 5 },
+      { value: 'ribbon', label: 'Ribbon', priceDelta: 6 },
+    ],
+  };
+}
 
 const colors: Question = {
   id: 'preferredColors',
@@ -51,7 +53,7 @@ function treat(item: Omit<MenuItem, 'questions' | 'category'> & { packaging?: 's
     minQuantity: item.minQuantity,
     leadTimeDays: item.leadTimeDays,
     notes: item.notes,
-    questions: [colors, addOns, pack],
+    questions: [colors, addOnQuestion('Priced per dozen.'), pack],
   };
 }
 
@@ -157,7 +159,7 @@ export const menuConfig: MenuConfig = {
       minQuantity: 1,
       leadTimeDays: 3,
       notes: 'Includes a mix of dipped items.',
-      questions: [colors, addOns, { ...packaging, options: packaging.options?.slice(0, 1) }],
+      questions: [colors, addOnQuestion('Priced for the package.'), { ...packaging, options: packaging.options?.slice(0, 1) }],
     },
     {
       id: 'medium-party-package',
@@ -168,7 +170,7 @@ export const menuConfig: MenuConfig = {
       minQuantity: 1,
       leadTimeDays: 3,
       notes: 'Assortment of dipped treats.',
-      questions: [colors, addOns, { ...packaging, options: packaging.options?.slice(0, 1) }],
+      questions: [colors, addOnQuestion('Priced for the package.'), { ...packaging, options: packaging.options?.slice(0, 1) }],
     },
     {
       id: 'large-party-package',
@@ -179,7 +181,7 @@ export const menuConfig: MenuConfig = {
       minQuantity: 1,
       leadTimeDays: 3,
       notes: 'A large selection of dipped treats.',
-      questions: [colors, addOns, { ...packaging, options: packaging.options?.slice(0, 1) }],
+      questions: [colors, addOnQuestion('Priced for the package.'), { ...packaging, options: packaging.options?.slice(0, 1) }],
     },
     {
       id: 'extra-large-party-package',
@@ -190,7 +192,7 @@ export const menuConfig: MenuConfig = {
       minQuantity: 1,
       leadTimeDays: 4,
       notes: 'Our largest dipped-treat package.',
-      questions: [colors, addOns, { ...packaging, options: packaging.options?.slice(0, 1) }],
+      questions: [colors, addOnQuestion('Priced for the package.'), { ...packaging, options: packaging.options?.slice(0, 1) }],
     },
     {
       id: 'wedding-cakes',
@@ -201,7 +203,7 @@ export const menuConfig: MenuConfig = {
       minQuantity: 1,
       leadTimeDays: 7,
       notes: 'Wedding cakes need at least a week. Complex designs need a conversation first.',
-      questions: [colors, flavors, frosting, addOns, { ...packaging, options: packaging.options?.slice(0, 1) }],
+      questions: [colors, flavors, frosting, addOnQuestion('Priced for this cake.'), { ...packaging, options: packaging.options?.slice(0, 1) }],
     },
     {
       id: 'custom-themed-cakes',
@@ -216,7 +218,7 @@ export const menuConfig: MenuConfig = {
         colors,
         flavors,
         { ...frosting, options: frosting.options?.slice(0, 2) },
-        addOns,
+        addOnQuestion('Priced for this cake.'),
         { ...packaging, options: packaging.options?.slice(0, 1) },
       ],
     },
@@ -242,7 +244,7 @@ export const menuConfig: MenuConfig = {
             { value: 'oatmeal', label: 'Oatmeal' },
           ],
         },
-        addOns,
+        addOnQuestion('Priced for this cookie cake.'),
         { ...packaging, options: packaging.options?.slice(0, 1) },
       ],
     },

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { OwnerLogin } from '@/components/OwnerLogin';
 import { getActiveMenuConfig, saveMenuConfig, resetMenuConfig } from '@/lib/menu-config';
 import { MenuConfig, MenuItem, Question, QuestionOption, AnswerValue, Operator } from '@/lib/types';
 
@@ -23,12 +24,9 @@ import Link from 'next/link';
 
 export default function MenuAdmin() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [password, setPassword] = useState('');
   const [config, setConfig] = useState<MenuConfig | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
-  const [loginBusy, setLoginBusy] = useState(false);
-  const [loginError, setLoginError] = useState('');
   const [backups, setBackups] = useState<MenuBackup[]>([]);
 
   // Live preview state for the currently selected question
@@ -57,37 +55,6 @@ export default function MenuAdmin() {
   }, []);
 
   const selectedItem = config?.items.find((i) => i.id === selectedItemId) || null;
-
-  async function handleLogin() {
-    if (loginBusy) return;
-    setLoginBusy(true);
-    setLoginError('');
-    try {
-      const res = await fetch('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok) {
-        setIsAuthenticated(true);
-        setPassword('');
-        setLoginError('');
-        toast.success('Welcome to the Menu Editor');
-      } else {
-        const message = typeof data.error === 'string' ? data.error : 'Incorrect password';
-        setLoginError(message);
-        toast.error(message);
-      }
-    } catch {
-      const message = 'Could not reach the admin login service';
-      setLoginError(message);
-      toast.error(message);
-    } finally {
-      setLoginBusy(false);
-    }
-  }
 
   function updateConfig(updater: (prev: MenuConfig) => MenuConfig) {
     if (!config) return;
@@ -513,32 +480,7 @@ export default function MenuAdmin() {
             <p className="text-[#5C4636] mt-1">Menu Editor</p>
           </div>
 
-          <div className="mt-8">
-            <label className="text-sm text-[#5C4636]">Password</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-              className="mt-2 w-full rounded-2xl border border-[#D4C5B0] px-4 py-3 text-lg"
-              placeholder="Enter password"
-            />
-            <button
-              onClick={handleLogin}
-              disabled={loginBusy}
-              className="mt-4 w-full h-12 rounded-2xl bg-[#5C6B57] text-white font-semibold disabled:opacity-60"
-            >
-              {loginBusy ? 'Checking...' : 'Enter Editor'}
-            </button>
-            {loginError && (
-              <p className="mt-3 text-sm text-red-700 text-center" data-testid="admin-login-error">
-                {loginError}
-              </p>
-            )}
-            <p className="mt-4 text-center text-xs text-[#6B5F52]">
-              For the bakery owners. It opens the menu editor and the shop report.
-            </p>
-          </div>
+          <OwnerLogin onSuccess={() => setIsAuthenticated(true)} />
 
           <div className="mt-6 text-center">
             <Link href="/" className="text-sm text-[#5C6B57] underline">← Back to customer site</Link>

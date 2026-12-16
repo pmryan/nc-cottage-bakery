@@ -52,7 +52,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[var(--color-bg)] text-[var(--color-text)]" style={{ colorScheme: 'light' }}>
         <SessionProvider>{children}</SessionProvider>
-        <Toaster position="top-center" richColors closeButton />
+        <Toaster position="bottom-center" offset={{ bottom: '1rem' }} richColors closeButton />
       </body>
     </html>
   );

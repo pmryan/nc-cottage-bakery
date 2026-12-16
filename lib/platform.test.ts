@@ -95,6 +95,28 @@ test('analytics revenue ignores practice orders', () => {
   assert.equal(summary.devOrders, 1);
   assert.equal(summary.orders, 1);
   assert.equal(summary.revenueCents, 2000);
-  assert.equal(summary.repeatCustomers, 0);
+  assert.equal(summary.repeatCustomers, 1);
+  assert.equal(summary.averageCents, 2000);
+  assert.equal(summary.noticeDays, 6);
   assert.equal(summary.topItems?.[0]?.name, 'Cake');
+});
+
+test('a practice order still produces an average and explains the other figures', () => {
+  const summary = summarize([
+    {
+      v: 1,
+      type: 'order_placed',
+      at: '2026-12-16T12:00:00Z',
+      tenant: 'bakery',
+      devMode: true,
+      totalCents: 7437,
+      emailHash: 'one',
+    },
+  ]);
+  assert.equal(summary.averageCents, 7437);
+  assert.match(summary.averageDetail || '', /practice/i);
+  assert.equal(summary.noticeDays, null);
+  assert.match(summary.noticeDetail || '', /needed-by/i);
+  assert.equal(summary.repeatCustomers, 0);
+  assert.equal(summary.revenueCents, 0);
 });
