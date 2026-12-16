@@ -41,6 +41,7 @@ const PLACEHOLDERS = new Set([
   'https://your-main-site.example.com',
   'raleigh cottage kitchen',
   'operates under your local cottage food laws. all items made in a home kitchen that may process common allergens.',
+  'bakery-configurator',
 ]);
 
 const DEFAULT_THEME: SiteTheme = {

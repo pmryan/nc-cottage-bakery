@@ -28,7 +28,7 @@ export type AnalyticsEvent = {
 };
 
 export type AnalyticsSummary = {
-  source: 'file' | 'none';
+  source: 'file' | 'instance' | 'none';
   tenant: string;
   note: string;
   visits: number | null;
@@ -47,12 +47,19 @@ export type AnalyticsSummary = {
   repeatCustomers: number | null;
 };
 
-export function analyticsBackend(): 'file' | 'none' {
+export function analyticsBackend(): 'file' | 'instance' | 'none' {
   const flag = process.env.ANALYTICS_STORE?.trim().toLowerCase();
   if (flag === 'none' || flag === 'off' || flag === '0') return 'none';
-  if (process.env.VERCEL) return 'none';
-  if (flag === 'file' || !flag) return 'file';
+  if (process.env.VERCEL) return 'instance';
+  if (flag === 'file' || flag === 'instance' || !flag) return flag === 'instance' ? 'instance' : 'file';
   return 'none';
+}
+
+function storePath(): string | null {
+  const backend = analyticsBackend();
+  if (backend === 'file') return FILE_PATH;
+  if (backend === 'instance') return path.join('/tmp', 'bakery-analytics.jsonl');
+  return null;
 }
 
 export function hashEmail(email: string): string | undefined {
@@ -87,12 +94,13 @@ export function sanitizeClientEvent(body: unknown, tenant: string): AnalyticsEve
 }
 
 export function appendEvent(event: AnalyticsEvent): boolean {
-  if (analyticsBackend() !== 'file') return false;
+  const file = storePath();
+  if (!file) return false;
   const line = JSON.stringify(event);
   if (line.length > MAX_LINE) return false;
   try {
-    fs.mkdirSync(path.dirname(FILE_PATH), { recursive: true, mode: 0o700 });
-    fs.appendFileSync(FILE_PATH, `${line}\n`, { encoding: 'utf8', mode: 0o600 });
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.appendFileSync(file, `${line}\n`, { encoding: 'utf8', mode: 0o600 });
     return true;
   } catch {
     return false;
@@ -100,10 +108,11 @@ export function appendEvent(event: AnalyticsEvent): boolean {
 }
 
 export function readEvents(tenant: string): AnalyticsEvent[] {
-  if (analyticsBackend() !== 'file') return [];
+  const file = storePath();
+  if (!file) return [];
   let text = '';
   try {
-    text = fs.readFileSync(FILE_PATH, 'utf8');
+    text = fs.readFileSync(file, 'utf8');
   } catch {
     return [];
   }
@@ -259,18 +268,22 @@ const EMPTY_NUMBERS: Omit<AnalyticsSummary, 'source' | 'tenant' | 'note'> = {
 
 export function buildSummary(now = new Date()): AnalyticsSummary {
   const tenant = storagePrefix();
-  if (analyticsBackend() !== 'file') {
+  const backend = analyticsBackend();
+  if (backend === 'none') {
     return {
       source: 'none',
       tenant,
-      note: 'No analytics store is connected. Visits, the order funnel, and revenue are unavailable. These are not zeros, and they are not estimates.',
+      note: 'Visits, the order funnel, and revenue are not available yet. These are not zeros, and they are not estimates.',
       ...EMPTY_NUMBERS,
     };
   }
   const stats = summarize(readEvents(tenant), now);
   const quiet = (stats.visits || 0) + (stats.orders || 0) + (stats.devOrders || 0) === 0;
+  const scope = backend === 'instance'
+    ? 'Counts are from this running copy of the site. They reset when that copy stops, and they are not every visitor.'
+    : 'Counts are from this computer only. They are not combined with the public website.';
   const note = quiet
-    ? 'Nothing has been recorded on this server yet. The zeros below are real empty counts, not a sample.'
-    : 'Counts are from this server’s local file only. They are not the live website and are not combined across phones or deploys. Revenue excludes practice orders.';
-  return { source: 'file', tenant, note, ...stats };
+    ? `Nothing has been recorded yet. The zeros below are empty counts, not a sample. ${scope} Practice orders are not revenue.`
+    : `${scope} Practice orders are not revenue.`;
+  return { source: backend, tenant, note, ...stats };
 }

@@ -28,6 +28,12 @@ export default function ShopPage() {
   const openItem = useCallback((item: MenuItem) => {
     setEditing(undefined);
     setSelectedItem(item);
+    fetch('/api/analytics/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'item_view', path: '/', itemId: item.id, itemName: item.name }),
+      keepalive: true,
+    }).catch(() => undefined);
   }, []);
 
   const openEdit = useCallback((cartItem: ConfiguredItem) => {

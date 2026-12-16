@@ -75,11 +75,23 @@ Set these in Vercel → Project → Settings → Environment Variables, or in gi
 
 Square sandbox, Gmail, and the domain are not in this repo. The domain is attached in the Vercel project for that tenant. Sprinkled Forest production is `www.sprinkledforestbakery.com` on the private tenant project. This pull request does not change that project's variables and does not deploy it.
 
+## Example tenant
+
+`tenants/sprinkled-forest/` is Sprinkled Forest Bakery. It is not the platform default.
+
+```bash
+SITE_CONFIG_DIR=tenants/sprinkled-forest npm run dev
+```
+
+That copies `site.json` and `menu-config.ts` onto the working tree for the build. Do not commit that copy over the template files.
+
 ## Analytics
 
-`/analytics` is the owner report. It uses the owner password, or a signed-in email listed in `OWNER_EMAILS`. It does not create separate user accounts.
+`/analytics` is the owner report. The owners share one password. A signed-in customer email listed in `OWNER_EMAILS` can also open it. The page does not name that variable.
 
-Without `ANALYTICS_STORE=file` on a long-running server, the page says the numbers are unavailable. It does not fill in sample traffic unless someone opens the labeled sample layout. Practice checkouts (`DEV-` order ids) are counted separately and are not revenue. No card is charged in that mode.
+On a normal computer, counts are saved in `.data/analytics.jsonl`. On Vercel, counts are saved only for that running copy and reset when the copy stops. They are not a full history of the public site. A lasting record needs Vercel Postgres and the `POSTGRES_URL` variable. This repo does not invent those numbers when the store is missing.
+
+Practice checkouts (`DEV-` order ids) are counted separately and are not revenue. No card is charged in that mode.
 
 Orders saved under Account stay in that browser. They are not a shared database.
 

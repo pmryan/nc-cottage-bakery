@@ -17,8 +17,7 @@ export function ProductCard({
       {item.image ? (
         <img src={item.image} alt="" className="mb-4 h-48 w-full rounded-2xl object-cover" />
       ) : null}
-      <p className="text-sm text-[var(--color-text-muted)]">{item.category}</p>
-      <h3 className="section-title mt-1 text-2xl text-[var(--color-text)]">{item.name}</h3>
+      <h3 className="section-title text-2xl text-[var(--color-text)]">{item.name}</h3>
       <p className="mt-2 text-[15px] leading-relaxed text-[var(--color-text-muted)]">{item.description}</p>
       {item.notes ? <p className="mt-2 text-sm text-[var(--color-text-muted)]">{item.notes}</p> : null}
       <div className="mt-4 flex items-end justify-between gap-3">

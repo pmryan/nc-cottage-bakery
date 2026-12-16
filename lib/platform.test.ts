@@ -8,6 +8,7 @@ import { isPlaceholderCopy } from './site';
 
 test('placeholder brand copy does not count as a real bakery name', () => {
   assert.equal(isPlaceholderCopy('Your Bakery Name'), true);
+  assert.equal(isPlaceholderCopy('bakery-configurator'), true);
   assert.equal(isPlaceholderCopy('hello@yourdomain.com'), true);
   assert.equal(
     isPlaceholderCopy('Operates under your local cottage food laws. All items made in a home kitchen that may process common allergens.'),

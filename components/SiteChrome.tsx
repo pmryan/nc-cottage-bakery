@@ -44,13 +44,13 @@ export function SiteHeader({
   return (
     <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        <Link href="/" className="flex min-w-0 items-center gap-3">
+        <Link href="/" className="flex min-w-0 flex-1 items-center gap-3">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-lg text-white">
             {brandEmoji()}
           </span>
-          <span className="truncate font-semibold text-[var(--color-text)]">{bakeryName()}</span>
+          <span className="font-semibold leading-tight text-[var(--color-text)]">{bakeryName()}</span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {profile.mainSiteUrl ? (
             <a
               href={profile.mainSiteUrl}

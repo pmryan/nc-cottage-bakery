@@ -68,7 +68,7 @@ export default function AnalyticsPage() {
       <p className="text-sm text-[var(--color-text-muted)]">{bakeryName()}</p>
       <h1 className="section-title mt-1 text-4xl">How the shop is doing</h1>
       <p className="mt-3 text-sm text-[var(--color-text-muted)]">
-        Owners only. Patrick and Ginny use the same owner password. Separate sign-ins are available only for emails listed in OWNER_EMAILS.
+        For the owners. Everyone who runs the bakery shares one password.
       </p>
       {state.kind === 'loading' ? <p className="mt-8">Loading the report…</p> : null}
       {state.kind === 'error' ? <p className="mt-8 text-red-700">{state.message}</p> : null}
@@ -116,7 +116,7 @@ async function loadSummary(): Promise<LoadState> {
     if (response.status === 401) return { kind: 'locked' };
     if (!response.ok) return { kind: 'error', message: 'The report could not be loaded.' };
     const summary = (await response.json()) as AnalyticsSummary;
-    if (!summary || (summary.source !== 'file' && summary.source !== 'none')) {
+    if (!summary || (summary.source !== 'file' && summary.source !== 'instance' && summary.source !== 'none')) {
       return { kind: 'error', message: 'The report came back in an unexpected shape.' };
     }
     return { kind: 'ready', summary };

@@ -56,7 +56,7 @@ export default function ConfirmationPage() {
               <span className="tabular-nums">${order.total.toFixed(2)}</span>
             </p>
             <p className="mt-6 text-sm text-[var(--color-text-muted)]">
-              Sign in with {order.email} on this browser to keep the request on your account page. Orders are stored on this device until a shared order database is connected.
+              Sign in with {order.email} on this browser to see the request under Your orders. That list stays on this browser.
             </p>
             <div className="mt-6 flex gap-3">
               <Link href="/account" className="btn-primary inline-flex min-h-12 items-center rounded-full px-5">Your orders</Link>
